@@ -394,6 +394,14 @@ impl<'a> Context<'a> {
             }),
         )
         .await?;
+        read_ws_response_with_heartbeat(
+            &mut read,
+            &mut write,
+            &mut heartbeat,
+            graphics_on_request_id.into(),
+            &mut session_data,
+        )
+        .await?;
 
         let exec_request_id = uuid::Uuid::new_v4();
         send_ws_request(
@@ -405,59 +413,30 @@ impl<'a> Context<'a> {
         )
         .await?;
 
-        // Handle engine responses, looking for KCL execution response.
-        loop {
-            let resp = read_ws_response_with_heartbeat(&mut read, &mut write, &mut heartbeat)
-                .await
-                .map_err(|e| anyhow!("During KCL execution, failed to communicate with engine: {e}"))?;
-            if let Some(session) = update_session_data(&resp) {
-                session_data = Some(session);
-                continue;
-            }
+        let resp = read_ws_response_with_heartbeat(
+            &mut read,
+            &mut write,
+            &mut heartbeat,
+            exec_request_id,
+            &mut session_data,
+        )
+        .await
+        .map_err(|e| anyhow!("During KCL execution: {e}"))?;
+        let OkWebSocketResponseData::ExecKclProject { result } = resp else {
+            anyhow::bail!("Expected ExecKclProject response, but engine returned {resp:?}");
+        };
 
-            let success_resp = match resp {
-                WebSocketResponse::Success(success) => success,
-                WebSocketResponse::Failure(FailureWebSocketResponse { errors, .. }) => {
-                    if errors.is_empty() {
-                        anyhow::bail!("Failed executing KCL on engine, but the engine returned no error details")
-                    } else {
-                        let all_errors = errors
-                            .into_iter()
-                            .map(|error| format!("{} {}", error.error_code, error.message))
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        anyhow::bail!("Failed executing KCL on engine, errors: {}", all_errors)
-                    }
-                }
-            };
-
-            if success_resp.request_id != Some(exec_request_id) {
-                continue;
-            }
-
-            let OkWebSocketResponseData::ExecKclProject { result } = success_resp.resp else {
-                anyhow::bail!(
-                    "Expected ExecKclProject response, but engine returned {:?}",
-                    success_resp.resp
-                )
-            };
-
-            match *result {
-                Ok(_) => break,
-                Err(err) => {
-                    check_server_compilation_issues(
-                        &mut self.io.err_out,
-                        filepath.as_str(),
-                        code,
-                        &err.non_fatal,
-                        issue_check,
-                    )
-                    .map_err(|e| anyhow!("KCL execution had errors: {e}"))?;
-                    if let Some(error) = err.error {
-                        return Err(anyhow!("KCL execution failed: {}", error.get_message()));
-                    }
-                    break;
-                }
+        if let Err(err) = *result {
+            check_server_compilation_issues(
+                &mut self.io.err_out,
+                filepath.as_str(),
+                code,
+                &err.non_fatal,
+                issue_check,
+            )
+            .map_err(|e| anyhow!("KCL execution had errors: {e}"))?;
+            if let Some(error) = err.error {
+                return Err(anyhow!("KCL execution failed: {}", error.get_message()));
             }
         }
 
@@ -474,30 +453,10 @@ impl<'a> Context<'a> {
             )
             .await?;
 
-            loop {
-                let resp = read_ws_response_with_heartbeat(&mut read, &mut write, &mut heartbeat).await?;
-                if let Some(session) = update_session_data(&resp) {
-                    session_data = Some(session);
-                    continue;
-                }
-
-                // The API can send a session error without a command ID before closing the socket.
-                let session_failure = matches!(
-                    &resp,
-                    WebSocketResponse::Failure(FailureWebSocketResponse { request_id: None, .. })
-                );
-                if !session_failure && response_request_id(&resp) != Some(cmd_id) {
-                    continue;
-                }
-
-                match resp {
-                    WebSocketResponse::Success(SuccessWebSocketResponse { resp, .. }) => {
-                        responses.push(resp);
-                        break;
-                    }
-                    WebSocketResponse::Failure(_) => return Err(websocket_failure_to_anyhow(resp)),
-                }
-            }
+            responses.push(
+                read_ws_response_with_heartbeat(&mut read, &mut write, &mut heartbeat, cmd_id, &mut session_data)
+                    .await?,
+            );
         }
 
         let _ = write.send(WsMsg::Close(None)).await;
@@ -959,7 +918,9 @@ async fn read_ws_response_with_heartbeat(
     read: &mut DirectWsRead,
     write: &mut DirectWsWrite,
     heartbeat: &mut tokio::time::Interval,
-) -> Result<WebSocketResponse> {
+    expected_request_id: uuid::Uuid,
+    session_data: &mut Option<ModelingSessionData>,
+) -> Result<OkWebSocketResponseData> {
     let timeout = tokio::time::sleep(Duration::from_secs(WS_RESPONSE_TIMEOUT_SECS));
     tokio::pin!(timeout);
 
@@ -969,7 +930,23 @@ async fn read_ws_response_with_heartbeat(
                 let Some(msg) = maybe_msg else {
                     anyhow::bail!("engine websocket closed before sending a response");
                 };
-                return parse_ws_msg(msg?);
+                match parse_ws_msg(msg?)? {
+                    WebSocketResponse::Success(SuccessWebSocketResponse {
+                        resp: OkWebSocketResponseData::ModelingSessionData { session },
+                        ..
+                    }) => *session_data = Some(session),
+                    WebSocketResponse::Success(SuccessWebSocketResponse { request_id, resp, .. })
+                        if request_id == Some(expected_request_id) => return Ok(resp),
+                    WebSocketResponse::Failure(FailureWebSocketResponse { request_id, errors, .. })
+                        if request_id.is_none() || request_id == Some(expected_request_id) => {
+                        if errors.is_empty() {
+                            anyhow::bail!("engine websocket request failed with no error details");
+                        }
+                        let messages = errors.into_iter().map(|error| error.message).collect::<Vec<_>>();
+                        anyhow::bail!("{}", messages.join("\n"));
+                    }
+                    _ => {}
+                }
             }
             _ = heartbeat.tick() => {
                 send_ws_request(write, WebSocketRequest::Ping {}).await?;
@@ -986,43 +963,6 @@ fn parse_ws_msg(msg: WsMsg) -> Result<WebSocketResponse> {
         WsMsg::Text(text) => Ok(serde_json::from_str(&text)?),
         WsMsg::Binary(bin) => Ok(rmp_serde::from_slice(&bin)?),
         other => anyhow::bail!("unexpected engine websocket message: {other}"),
-    }
-}
-
-fn update_session_data(response: &WebSocketResponse) -> Option<ModelingSessionData> {
-    match response {
-        WebSocketResponse::Success(SuccessWebSocketResponse {
-            resp: OkWebSocketResponseData::ModelingSessionData { session },
-            ..
-        }) => Some(session.clone()),
-        _ => None,
-    }
-}
-
-fn response_request_id(response: &WebSocketResponse) -> Option<uuid::Uuid> {
-    match response {
-        WebSocketResponse::Success(SuccessWebSocketResponse { request_id, .. }) => *request_id,
-        WebSocketResponse::Failure(FailureWebSocketResponse { request_id, .. }) => *request_id,
-    }
-}
-
-fn websocket_failure_to_anyhow(response: WebSocketResponse) -> anyhow::Error {
-    match response {
-        WebSocketResponse::Failure(FailureWebSocketResponse { errors, .. }) => {
-            if errors.is_empty() {
-                anyhow!("engine websocket request failed with no error details")
-            } else {
-                anyhow!(
-                    "{}",
-                    errors
-                        .into_iter()
-                        .map(|error| error.message)
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                )
-            }
-        }
-        other => anyhow!("unexpected engine websocket response: {other:?}"),
     }
 }
 

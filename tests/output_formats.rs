@@ -99,16 +99,8 @@ async fn serve_bounding_box(listener: TcpListener) {
             }
             WebSocketRequest::ModelingCmdReq(request) => {
                 let response = match request.cmd {
-                    ModelingCmd::ToggleGraphics(_) => continue,
-                    ModelingCmd::ZoomToFit(_) => json!({
-                        "type": "zoom_to_fit", "data": {"settings": {
-                            "pos": {"x": 0, "y": -100, "z": 0},
-                            "center": {"x": 0, "y": 0, "z": 0},
-                            "up": {"x": 0, "y": 0, "z": 1},
-                            "orientation": {"x": 0, "y": 0, "z": 0, "w": 1},
-                            "ortho": true
-                        }}
-                    }),
+                    ModelingCmd::ToggleGraphics(_) => json!({"type": "toggle_graphics", "data": {}}),
+                    ModelingCmd::ZoomToFit(_) => zoom_to_fit_response(),
                     ModelingCmd::BoundingBox(_) => json!({
                         "type": "bounding_box", "data": {
                             "center": {"x": -10, "y": 20, "z": 30},
@@ -150,17 +142,35 @@ fn successful_kcl_execution() -> OkWebSocketResponseData {
     }
 }
 
+fn zoom_to_fit_response() -> Value {
+    json!({
+        "type": "zoom_to_fit", "data": {"settings": {
+            "pos": {"x": 0, "y": -100, "z": 0},
+            "center": {"x": 0, "y": 0, "z": 0},
+            "up": {"x": 0, "y": 0, "z": 1},
+            "orientation": {"x": 0, "y": 0, "z": 0, "w": 1},
+            "ortho": true
+        }}
+    })
+}
+
 #[tokio::test]
-async fn kcl_export_prints_modeling_errors() {
+async fn kcl_prints_command_and_session_errors() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("main.kcl"), "cube(1)\n").unwrap();
     let output_dir = project.path().join("output");
     std::fs::create_dir(&output_dir).unwrap();
 
-    for command_scoped in [true, false] {
+    let export_args = ["kcl", "export", "main.kcl", "output", "--output-format", "step"];
+    let bounding_box_args = ["kcl", "bounding-box", "main.kcl", "--output-unit", "mm"];
+    for (args, command_scoped) in [
+        (export_args.as_slice(), true),
+        (bounding_box_args.as_slice(), false),
+        (bounding_box_args.as_slice(), true),
+    ] {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let host = format!("http://{}", listener.local_addr().unwrap());
-        let message = "The export could not finish. Contact support@zoo.dev for help.";
+        let message = "The modeling command failed. Contact Zoo Support for help.";
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
@@ -173,8 +183,22 @@ async fn kcl_export_prints_modeling_errors() {
                         WebSocketResponse::success(Some(request_id), successful_kcl_execution())
                     }
                     WebSocketRequest::ModelingCmdReq(request) => match request.cmd {
-                        ModelingCmd::ToggleGraphics(_) => continue,
-                        ModelingCmd::Export(_) => WebSocketResponse::failure(
+                        ModelingCmd::ToggleGraphics(_) => WebSocketResponse::success(
+                            Some(request.cmd_id.into()),
+                            OkWebSocketResponseData::Modeling {
+                                modeling_response: serde_json::from_value(json!({
+                                    "type": "toggle_graphics", "data": {}
+                                }))
+                                .unwrap(),
+                            },
+                        ),
+                        ModelingCmd::ZoomToFit(_) => WebSocketResponse::success(
+                            Some(request.cmd_id.into()),
+                            OkWebSocketResponseData::Modeling {
+                                modeling_response: serde_json::from_value(zoom_to_fit_response()).unwrap(),
+                            },
+                        ),
+                        ModelingCmd::Export(_) | ModelingCmd::BoundingBox(_) => WebSocketResponse::failure(
                             command_scoped.then(|| request.cmd_id.into()),
                             vec![ApiError {
                                 error_code: ErrorCode::InternalApi,
@@ -196,16 +220,15 @@ async fn kcl_export_prints_modeling_errors() {
             }
         });
 
-        let args = ["kcl", "export", "main.kcl", "output", "--output-format", "step"];
-        let output = run_zoo(project.path(), &args, &host, None).await;
-        tokio::time::timeout(TIMEOUT, server).await.unwrap().unwrap();
+        let output = run_zoo(project.path(), args, &host, None).await;
 
         assert_eq!(output.status.code(), Some(1));
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
             stderr.contains(message),
-            "command-scoped error {command_scoped}: {stderr}"
+            "{args:?}, command-scoped error {command_scoped}: {stderr}"
         );
+        tokio::time::timeout(TIMEOUT, server).await.unwrap().unwrap();
         assert!(output.stdout.is_empty());
         assert!(output_dir.read_dir().unwrap().next().is_none());
     }
