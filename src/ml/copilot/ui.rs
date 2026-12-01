@@ -180,7 +180,8 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 kittycad::types::MlCopilotServerMessage::Delta { delta } => {
                     assistant_buf.push_str(delta);
                 }
-                kittycad::types::MlCopilotServerMessage::Replay { .. } => {
+                kittycad::types::MlCopilotServerMessage::Replay { .. }
+                | kittycad::types::MlCopilotServerMessage::ReplayPage { .. } => {
                     // Replay payloads are binary blobs we do not render today.
                 }
                 kittycad::types::MlCopilotServerMessage::ConversationId { .. } => {
@@ -210,6 +211,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 }
                 kittycad::types::MlCopilotServerMessage::Error { detail }
                 | kittycad::types::MlCopilotServerMessage::AttachmentsError { detail, .. }
+                | kittycad::types::MlCopilotServerMessage::AttachmentByIdError { detail, .. }
                 | kittycad::types::MlCopilotServerMessage::AccessDenied { detail, .. } => {
                     let rows: Vec<String> = detail.split('\n').map(|s| s.to_string()).collect();
                     push_assistant_block(&mut lines, rows, Some(Style::default().fg(Color::Red)), None);
@@ -232,10 +234,12 @@ pub fn draw(frame: &mut Frame, app: &App) {
                     push_assistant_block(&mut lines, rows, Some(Style::default().fg(Color::Red)), None);
                 }
                 kittycad::types::MlCopilotServerMessage::Files { .. }
+                | kittycad::types::MlCopilotServerMessage::AttachmentById { .. }
                 | kittycad::types::MlCopilotServerMessage::Attachments { .. } => {}
                 kittycad::types::MlCopilotServerMessage::ModesResponse { .. }
+                | kittycad::types::MlCopilotServerMessage::Activity { .. }
+                | kittycad::types::MlCopilotServerMessage::ReplayPageError { .. }
                 | kittycad::types::MlCopilotServerMessage::KclMigrationOperation { .. }
-                | kittycad::types::MlCopilotServerMessage::KclMigrationApplication { .. }
                 | kittycad::types::MlCopilotServerMessage::ClientCommandRequest { .. }
                 | kittycad::types::MlCopilotServerMessage::RequestAttachments { .. }
                 | kittycad::types::MlCopilotServerMessage::AttachmentsLoaded { .. }
