@@ -481,7 +481,12 @@ impl<'a> Context<'a> {
                     continue;
                 }
 
-                if response_request_id(&resp) != Some(cmd_id) {
+                // The API can send a session error without a command ID before closing the socket.
+                let session_failure = matches!(
+                    &resp,
+                    WebSocketResponse::Failure(FailureWebSocketResponse { request_id: None, .. })
+                );
+                if !session_failure && response_request_id(&resp) != Some(cmd_id) {
                     continue;
                 }
 

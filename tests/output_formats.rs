@@ -8,9 +8,12 @@ use futures::SinkExt;
 use futures::StreamExt;
 use kittycad_modeling_cmds::ModelingCmd;
 use kittycad_modeling_cmds::exec_kcl::ExecKclProjectOk;
+use kittycad_modeling_cmds::websocket::ApiError;
+use kittycad_modeling_cmds::websocket::ErrorCode;
 use kittycad_modeling_cmds::websocket::OkWebSocketResponseData;
 use kittycad_modeling_cmds::websocket::SuccessWebSocketResponse;
 use kittycad_modeling_cmds::websocket::WebSocketRequest;
+use kittycad_modeling_cmds::websocket::WebSocketResponse;
 use serde_json::Value;
 use serde_json::json;
 use tokio::io::AsyncReadExt;
@@ -92,19 +95,7 @@ async fn serve_bounding_box(listener: TcpListener) {
             WebSocketRequest::Ping {} => continue,
             WebSocketRequest::ExecKclProject { request_id, project } => {
                 assert_eq!(project.files.len(), 1);
-                (
-                    request_id,
-                    OkWebSocketResponseData::ExecKclProject {
-                        result: Box::new(Ok(ExecKclProjectOk::builder()
-                            .issues(Default::default())
-                            .operations(Default::default())
-                            .filenames(Default::default())
-                            .scene_objects(Default::default())
-                            .variables(Default::default())
-                            .artifact_graph(Default::default())
-                            .build())),
-                    },
-                )
+                (request_id, successful_kcl_execution())
             }
             WebSocketRequest::ModelingCmdReq(request) => {
                 let response = match request.cmd {
@@ -143,6 +134,80 @@ async fn serve_bounding_box(listener: TcpListener) {
         ws.send(Message::Text(serde_json::to_string(&response).unwrap().into()))
             .await
             .unwrap();
+    }
+}
+
+fn successful_kcl_execution() -> OkWebSocketResponseData {
+    OkWebSocketResponseData::ExecKclProject {
+        result: Box::new(Ok(ExecKclProjectOk::builder()
+            .issues(Default::default())
+            .operations(Default::default())
+            .filenames(Default::default())
+            .scene_objects(Default::default())
+            .variables(Default::default())
+            .artifact_graph(Default::default())
+            .build())),
+    }
+}
+
+#[tokio::test]
+async fn kcl_export_prints_modeling_errors() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("main.kcl"), "cube(1)\n").unwrap();
+    let output_dir = project.path().join("output");
+    std::fs::create_dir(&output_dir).unwrap();
+
+    for command_scoped in [true, false] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("http://{}", listener.local_addr().unwrap());
+        let message = "The export could not finish. Contact support@zoo.dev for help.";
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            loop {
+                let msg = ws.next().await.unwrap().unwrap();
+                let request: WebSocketRequest = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+                let response = match request {
+                    WebSocketRequest::Ping {} => continue,
+                    WebSocketRequest::ExecKclProject { request_id, .. } => {
+                        WebSocketResponse::success(Some(request_id), successful_kcl_execution())
+                    }
+                    WebSocketRequest::ModelingCmdReq(request) => match request.cmd {
+                        ModelingCmd::ToggleGraphics(_) => continue,
+                        ModelingCmd::Export(_) => WebSocketResponse::failure(
+                            command_scoped.then(|| request.cmd_id.into()),
+                            vec![ApiError {
+                                error_code: ErrorCode::InternalApi,
+                                message: message.to_owned(),
+                            }],
+                        ),
+                        other => panic!("unexpected modeling command: {other:?}"),
+                    },
+                    other => panic!("unexpected websocket request: {other:?}"),
+                };
+                let failed = matches!(response, WebSocketResponse::Failure(_));
+                ws.send(Message::Text(serde_json::to_string(&response).unwrap().into()))
+                    .await
+                    .unwrap();
+                if failed {
+                    let _ = ws.close(None).await;
+                    break;
+                }
+            }
+        });
+
+        let args = ["kcl", "export", "main.kcl", "output", "--output-format", "step"];
+        let output = run_zoo(project.path(), &args, &host, None).await;
+        tokio::time::timeout(TIMEOUT, server).await.unwrap().unwrap();
+
+        assert_eq!(output.status.code(), Some(1));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(message),
+            "command-scoped error {command_scoped}: {stderr}"
+        );
+        assert!(output.stdout.is_empty());
+        assert!(output_dir.read_dir().unwrap().next().is_none());
     }
 }
 
