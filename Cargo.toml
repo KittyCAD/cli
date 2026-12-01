@@ -47,7 +47,7 @@ kittycad = { version = "0.7.0", features = [
   "requests",
   "retry",
 ] }
-kittycad-modeling-cmds = { version = "0.2.264", features = [
+kittycad-modeling-cmds = { version = "0.2.267", features = [
   "exec-kcl",
   "websocket",
   "tabled",

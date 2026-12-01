@@ -9,14 +9,17 @@ use image::ImageReader;
 use kcl_lib::ToLspRange;
 use kcl_lib::TypedPath;
 use kcl_lib::unit_conversion::ToKcmc;
+use kcmc::format::Export3dFormat;
+use kcmc::format::KclExportFormat;
 use kcmc::format::OutputFormat3d as OutputFormat;
+use kcmc::format::SldprtExportOptions;
 use kcmc::ok_response::OkModelingCmdResponse;
-use kittycad::types as kt;
 use kittycad_modeling_cmds::units::UnitLength;
 use kittycad_modeling_cmds::websocket::ModelingSessionData;
 use kittycad_modeling_cmds::{self as kcmc};
 use url::Url;
 
+use crate::build_kcl_project::build_native_export_project;
 use crate::iostreams::IoStreams;
 use crate::kcl_error_fmt;
 use crate::types::CameraStyle;
@@ -120,7 +123,7 @@ pub struct CmdKclExport {
 
     /// A valid output file format.
     #[clap(short = 't', long = "output-format", value_enum)]
-    output_format: kittycad::types::FileExportFormat,
+    output_format: KclOutputFormat,
 
     /// If true, print a link to this request's tracing data.
     #[clap(long, default_value = "false")]
@@ -134,6 +137,19 @@ pub struct CmdKclExport {
 
     #[clap(flatten)]
     run_options: KclRunOptions,
+}
+
+#[derive(clap::ValueEnum, Debug, Clone, Copy)]
+enum KclOutputFormat {
+    Fbx,
+    Glb,
+    Gltf,
+    Obj,
+    Ply,
+    Step,
+    Stl,
+    /// Native SolidWorks part.
+    Sldprt,
 }
 
 #[async_trait::async_trait(?Send)]
@@ -157,36 +173,57 @@ impl crate::cmd::Command for CmdKclExport {
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(&filepath.display().to_string(), &code, err))?;
         let meta_settings = program.meta_settings()?.unwrap_or_default();
         let units: UnitLength = meta_settings.default_length_units.to_kcmc();
-        let output_format = get_output_format(&self.output_format, units, self.deterministic);
+        let output_format = get_output_format(self.output_format, units, self.deterministic);
 
-        let (files, session_data) = if crate::context::Context::use_server_kcl_execution() {
-            let (mut responses, session_data) = ctx
-                .run_server_kcl_then_modeling_cmds(
-                    "",
-                    &filepath,
+        let (files, session_data) = match output_format {
+            Export3dFormat::Kcl(_) => {
+                if self.deterministic {
+                    anyhow::bail!("--deterministic is unavailable for SolidWorks exports");
+                }
+                let project = build_native_export_project(&filepath, program)?;
+                let cmd = kcmc::ModelingCmd::Export3d(
+                    kcmc::Export3d::builder()
+                        .format(output_format)
+                        .kcl_source(project)
+                        .build(),
+                );
+                let (response, session_data) = ctx.run_server_modeling_cmd("", cmd, settings).await?;
+                let kcmc::websocket::OkWebSocketResponseData::Export { files } = response else {
+                    anyhow::bail!("Expected a SolidWorks export response");
+                };
+                (files, session_data)
+            }
+            Export3dFormat::Scene(format) if crate::context::Context::use_server_kcl_execution() => {
+                let (mut responses, session_data) = ctx
+                    .run_server_kcl_then_modeling_cmds(
+                        "",
+                        &filepath,
+                        &code,
+                        vec![kcmc::ModelingCmd::Export(
+                            kcmc::Export::builder().entity_ids(vec![]).format(format).build(),
+                        )],
+                        settings,
+                        self.run_options.issue_check(),
+                    )
+                    .await?;
+                let Some(kcmc::websocket::OkWebSocketResponseData::Export { files }) = responses.pop() else {
+                    anyhow::bail!("Expected Export response from engine");
+                };
+
+                (files, session_data)
+            }
+            Export3dFormat::Scene(format) => {
+                ctx.run_kcl_then_export(
+                    &filepath.display().to_string(),
                     &code,
-                    vec![kcmc::ModelingCmd::Export(
-                        kcmc::Export::builder().entity_ids(vec![]).format(output_format).build(),
-                    )],
+                    &program,
                     settings,
                     self.run_options.issue_check(),
+                    format,
                 )
-                .await?;
-            let Some(kcmc::websocket::OkWebSocketResponseData::Export { files }) = responses.pop() else {
-                anyhow::bail!("Expected Export response from engine");
-            };
-
-            (files, session_data)
-        } else {
-            ctx.run_kcl_then_export(
-                &filepath.display().to_string(),
-                &code,
-                &program,
-                settings,
-                self.run_options.issue_check(),
-                output_format,
-            )
-            .await?
+                .await?
+            }
+            _ => anyhow::bail!("Unsupported export format"),
         };
 
         // Save the files to our export directory.
@@ -816,10 +853,10 @@ pub fn get_image_format_from_extension_dot_rs(ext: &str) -> Result<kittycad::typ
 }
 
 fn get_output_format(
-    format: &kittycad::types::FileExportFormat,
+    format: KclOutputFormat,
     src_unit: kittycad_modeling_cmds::units::UnitLength,
     deterministic: bool,
-) -> OutputFormat {
+) -> Export3dFormat {
     // Zoo co-ordinate system.
     //
     // * Forward: -Y
@@ -836,8 +873,8 @@ fn get_output_format(
         },
     };
 
-    match format {
-        kt::FileExportFormat::Fbx => OutputFormat::Fbx(
+    let format = match format {
+        KclOutputFormat::Fbx => OutputFormat::Fbx(
             kcmc::format::fbx::export::Options::builder()
                 .storage(kcmc::format::fbx::export::Storage::Binary)
                 .maybe_created(if deterministic {
@@ -847,25 +884,25 @@ fn get_output_format(
                 })
                 .build(),
         ),
-        kt::FileExportFormat::Glb => OutputFormat::Gltf(
+        KclOutputFormat::Glb => OutputFormat::Gltf(
             kcmc::format::gltf::export::Options::builder()
                 .storage(kcmc::format::gltf::export::Storage::Binary)
                 .presentation(kcmc::format::gltf::export::Presentation::Compact)
                 .build(),
         ),
-        kt::FileExportFormat::Gltf => OutputFormat::Gltf(
+        KclOutputFormat::Gltf => OutputFormat::Gltf(
             kcmc::format::gltf::export::Options::builder()
                 .storage(kcmc::format::gltf::export::Storage::Embedded)
                 .presentation(kcmc::format::gltf::export::Presentation::Pretty)
                 .build(),
         ),
-        kt::FileExportFormat::Obj => OutputFormat::Obj(
+        KclOutputFormat::Obj => OutputFormat::Obj(
             kcmc::format::obj::export::Options::builder()
                 .coords(coords)
                 .units(src_unit)
                 .build(),
         ),
-        kt::FileExportFormat::Ply => OutputFormat::Ply(
+        KclOutputFormat::Ply => OutputFormat::Ply(
             kcmc::format::ply::export::Options::builder()
                 .storage(kcmc::format::ply::export::Storage::Ascii)
                 .coords(coords)
@@ -873,7 +910,7 @@ fn get_output_format(
                 .units(src_unit)
                 .build(),
         ),
-        kt::FileExportFormat::Step => OutputFormat::Step(
+        KclOutputFormat::Step => OutputFormat::Step(
             kcmc::format::step::export::Options::builder()
                 .coords(coords)
                 .maybe_created(if deterministic {
@@ -883,7 +920,7 @@ fn get_output_format(
                 })
                 .build(),
         ),
-        kt::FileExportFormat::Stl => OutputFormat::Stl(
+        KclOutputFormat::Stl => OutputFormat::Stl(
             kcmc::format::stl::export::Options::builder()
                 .storage(kcmc::format::stl::export::Storage::Ascii)
                 .coords(coords)
@@ -891,7 +928,13 @@ fn get_output_format(
                 .selection(kcmc::format::Selection::DefaultScene)
                 .build(),
         ),
-    }
+        KclOutputFormat::Sldprt => {
+            return Export3dFormat::Kcl(KclExportFormat::Sldprt(SldprtExportOptions {
+                default_length_unit: Some(src_unit),
+            }));
+        }
+    };
+    format.into()
 }
 
 #[derive(Debug, Clone, serde::Serialize)]

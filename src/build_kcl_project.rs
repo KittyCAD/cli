@@ -1,10 +1,17 @@
 //! This module reads a KCL project from disk into memory, so it can be sent over the network.
+use std::collections::BTreeMap;
 use std::env::current_dir;
+use std::path::Path;
 
+use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
+use camino::Utf8Component;
 use camino::Utf8Path;
 use camino::Utf8PathBuf;
+use kcl_lib::Program;
+use kcl_lib::lsp_support::parsing::ast::types::BodyItem;
+use kcl_lib::lsp_support::parsing::ast::types::ImportPath;
 use kittycad_modeling_cmds::exec_kcl::KclFile;
 use kittycad_modeling_cmds::exec_kcl::KclProject;
 use kittycad_modeling_cmds::shared::safe_filepath::SafeFilepath;
@@ -33,6 +40,80 @@ pub fn build_kcl_project(filepath: &Utf8Path, code: &str) -> Result<KclProject> 
     let entrypoint = entrypoint.strip_prefix(&project_root)?;
 
     build_kcl_project_from(entrypoint, &project_root)
+}
+
+/// Collect the KCL entrypoint and its local imports for native export.
+pub(crate) fn build_native_export_project(filepath: &Path, program: Program) -> Result<KclProject> {
+    let filepath = Utf8Path::from_path(filepath).context("KCL project paths must be UTF-8")?;
+    let (project_root, entrypoint) = if filepath == "-" {
+        (None, Utf8PathBuf::from("main.kcl"))
+    } else {
+        let cwd = Utf8PathBuf::from_path_buf(current_dir()?).map_err(|_| anyhow!("KCL project paths must be UTF-8"))?;
+        let (root, entrypoint) = find_kcl_directory(&cwd, filepath);
+        let entrypoint = entrypoint.strip_prefix(&root)?.to_path_buf();
+        (Some(std::fs::canonicalize(&root)?), entrypoint)
+    };
+
+    let entrypoint = project_relative_path(&entrypoint)?;
+    let entrypoint_path = safe_filepath(&entrypoint.iter().collect::<Vec<_>>().join("/"))?;
+    let mut pending = vec![(entrypoint, Some(program))];
+    let mut files = BTreeMap::new();
+    while let Some((relative_path, parsed)) = pending.pop() {
+        let path = relative_path.iter().collect::<Vec<_>>().join("/");
+        if files.contains_key(&path) {
+            continue;
+        }
+        let program = match parsed {
+            Some(program) => program,
+            None => {
+                let root = project_root
+                    .as_ref()
+                    .context("KCL imports require a project file when exporting")?;
+                let absolute_path = std::fs::canonicalize(root.join(&relative_path))
+                    .with_context(|| format!("Could not open KCL import `{relative_path}`"))?;
+                if !absolute_path.starts_with(root) {
+                    anyhow::bail!("KCL import `{relative_path}` is outside the project directory");
+                }
+                let source = std::fs::read_to_string(absolute_path)
+                    .with_context(|| format!("Could not read KCL import `{relative_path}`"))?;
+                Program::parse_no_errs(&source)
+                    .map_err(|err| crate::kcl_error_fmt::into_miette_for_parse(&path, &source, err))?
+            }
+        };
+        let parent = relative_path.parent().unwrap_or(Utf8Path::new(""));
+        for item in &program.ast.body {
+            let BodyItem::ImportStatement(import) = item else {
+                continue;
+            };
+            match &import.path {
+                ImportPath::Kcl { filename } => {
+                    let imported = project_relative_path(&parent.join(filename.to_string()))?;
+                    pending.push((imported, None));
+                }
+                ImportPath::Foreign { path } => {
+                    anyhow::bail!("SolidWorks export supports KCL imports only. Remove the CAD import `{path}` first");
+                }
+                ImportPath::Std { .. } => {}
+            }
+        }
+        let file = KclFile::new(safe_filepath(&path)?, program.original_file_contents.into_bytes());
+        files.insert(path, file);
+    }
+
+    Ok(KclProject::new(files.into_values().collect(), entrypoint_path))
+}
+
+fn project_relative_path(path: &Utf8Path) -> Result<Utf8PathBuf> {
+    let mut normalized = Utf8PathBuf::new();
+    for component in path.components() {
+        match component {
+            Utf8Component::Normal(name) => normalized.push(name),
+            Utf8Component::CurDir => {}
+            Utf8Component::ParentDir if normalized.pop() => {}
+            _ => anyhow::bail!("KCL source path `{path}` is outside the project directory"),
+        }
+    }
+    Ok(normalized)
 }
 
 /// Returns the project root, and the entrypoint (i.e. first KCL file to start executing)
