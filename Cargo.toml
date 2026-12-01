@@ -47,7 +47,7 @@ kittycad = { version = "0.7.0", features = [
   "requests",
   "retry",
 ] }
-kittycad-modeling-cmds = { version = "0.2.264", features = [
+kittycad-modeling-cmds = { version = "0.2.266", features = [
   "exec-kcl",
   "websocket",
   "tabled",
@@ -132,6 +132,8 @@ incremental = true
 debug = 0
 
 [patch.crates-io]
+# Pending publication of the native modeling export format.
+kittycad-modeling-cmds = { git = "https://github.com/KittyCAD/modeling-api", rev = "0443c51d3b80bc7ecff1a699f918634c445f6b9e" }
 # kcl-lib = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
 # kcl-api = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
 # kcl-error = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }

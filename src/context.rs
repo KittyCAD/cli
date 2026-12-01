@@ -13,6 +13,7 @@ use kcl_lib::engine_connection::EngineManager;
 use kittycad_modeling_cmds::ModelingCmd;
 use kittycad_modeling_cmds::ToggleGraphics;
 use kittycad_modeling_cmds::each_cmd as mcmd;
+use kittycad_modeling_cmds::exec_kcl::KclProject;
 use kittycad_modeling_cmds::id::ModelingCmdId;
 use kittycad_modeling_cmds::output::TakeSnapshot;
 use kittycad_modeling_cmds::websocket::FailureWebSocketResponse;
@@ -55,6 +56,13 @@ struct KclProgramRun {
     exec_ctx: kcl_lib::ExecutorContext,
     exec_outcome: kcl_lib::ExecOutcome,
     session_data: Option<ModelingSessionData>,
+}
+
+struct ServerKclProgram<'a> {
+    filepath: &'a Utf8Path,
+    code: &'a str,
+    project: KclProject,
+    issue_check: kcl_error_fmt::KclIssueCheck,
 }
 
 impl<'a> Context<'a> {
@@ -369,7 +377,38 @@ impl<'a> Context<'a> {
         let Some(filepath) = Utf8Path::from_path(filepath) else {
             anyhow::bail!("Invalid filepath {} (must be unicode)", filepath.display());
         };
-        let project = build_kcl_project(filepath, code)?;
+        let program = ServerKclProgram {
+            filepath,
+            code,
+            project: build_kcl_project(filepath, code)?,
+            issue_check,
+        };
+        self.run_server_modeling_cmds(hostname, cmds, settings, Some(program))
+            .await
+    }
+
+    pub(crate) async fn run_server_modeling_cmd(
+        &mut self,
+        hostname: &str,
+        cmd: ModelingCmd,
+        settings: cmd_kcl::CliExecutorSettings,
+    ) -> Result<(OkWebSocketResponseData, Option<ModelingSessionData>)> {
+        let (mut responses, session_data) = self
+            .run_server_modeling_cmds(hostname, vec![cmd], settings, None)
+            .await?;
+        let response = responses
+            .pop()
+            .ok_or_else(|| anyhow!("Expected a response to the modeling command"))?;
+        Ok((response, session_data))
+    }
+
+    async fn run_server_modeling_cmds(
+        &mut self,
+        hostname: &str,
+        cmds: Vec<ModelingCmd>,
+        settings: cmd_kcl::CliExecutorSettings,
+        program: Option<ServerKclProgram<'_>>,
+    ) -> Result<(Vec<OkWebSocketResponseData>, Option<ModelingSessionData>)> {
         let executor_settings = settings.inner();
         let ws = self.engine_ws_with_settings(hostname, &executor_settings).await?;
         let wsconfig = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
@@ -384,59 +423,67 @@ impl<'a> Context<'a> {
                 .unwrap_or(cmd_kcl::CliExecutorSettings::HEARTBEATS),
         ));
 
-        // for arbitrary KCL we must always have graphics enabled because some KCL demands it.
-        let graphics_on_request_id = ModelingCmdId(uuid::Uuid::new_v4());
-        send_ws_request(
-            &mut write,
-            WebSocketRequest::ModelingCmdReq(ModelingCmdReq {
-                cmd: ModelingCmd::ToggleGraphics(ToggleGraphics::enabled(true)),
-                cmd_id: graphics_on_request_id,
-            }),
-        )
-        .await?;
-        read_ws_response_with_heartbeat(
-            &mut read,
-            &mut write,
-            &mut heartbeat,
-            graphics_on_request_id.into(),
-            &mut session_data,
-        )
-        .await?;
-
-        let exec_request_id = uuid::Uuid::new_v4();
-        send_ws_request(
-            &mut write,
-            WebSocketRequest::ExecKclProject {
-                request_id: exec_request_id,
-                project,
-            },
-        )
-        .await?;
-
-        let resp = read_ws_response_with_heartbeat(
-            &mut read,
-            &mut write,
-            &mut heartbeat,
-            exec_request_id,
-            &mut session_data,
-        )
-        .await
-        .map_err(|e| anyhow!("During KCL execution: {e}"))?;
-        let OkWebSocketResponseData::ExecKclProject { result } = resp else {
-            anyhow::bail!("Expected ExecKclProject response, but engine returned {resp:?}");
-        };
-
-        if let Err(err) = *result {
-            check_server_compilation_issues(
-                &mut self.io.err_out,
-                filepath.as_str(),
-                code,
-                &err.non_fatal,
-                issue_check,
+        if let Some(ServerKclProgram {
+            filepath,
+            code,
+            project,
+            issue_check,
+        }) = program
+        {
+            // for arbitrary KCL we must always have graphics enabled because some KCL demands it.
+            let graphics_on_request_id = ModelingCmdId(uuid::Uuid::new_v4());
+            send_ws_request(
+                &mut write,
+                WebSocketRequest::ModelingCmdReq(ModelingCmdReq {
+                    cmd: ModelingCmd::ToggleGraphics(ToggleGraphics::enabled(true)),
+                    cmd_id: graphics_on_request_id,
+                }),
             )
-            .map_err(|e| anyhow!("KCL execution had errors: {e}"))?;
-            if let Some(error) = err.error {
-                return Err(anyhow!("KCL execution failed: {}", error.get_message()));
+            .await?;
+            read_ws_response_with_heartbeat(
+                &mut read,
+                &mut write,
+                &mut heartbeat,
+                graphics_on_request_id.into(),
+                &mut session_data,
+            )
+            .await?;
+
+            let exec_request_id = uuid::Uuid::new_v4();
+            send_ws_request(
+                &mut write,
+                WebSocketRequest::ExecKclProject {
+                    request_id: exec_request_id,
+                    project,
+                },
+            )
+            .await?;
+
+            let resp = read_ws_response_with_heartbeat(
+                &mut read,
+                &mut write,
+                &mut heartbeat,
+                exec_request_id,
+                &mut session_data,
+            )
+            .await
+            .map_err(|e| anyhow!("During KCL execution: {e}"))?;
+            let OkWebSocketResponseData::ExecKclProject { result } = resp else {
+                anyhow::bail!("Expected ExecKclProject response, but engine returned {resp:?}");
+            };
+
+            if let Err(err) = *result {
+                check_server_compilation_issues(
+                    &mut self.io.err_out,
+                    filepath.as_str(),
+                    code,
+                    &err.non_fatal,
+                    issue_check,
+                )
+                .map_err(|e| anyhow!("KCL execution had errors: {e}"))?;
+                if let Some(error) = err.error {
+                    return Err(anyhow!("KCL execution failed: {}", error.get_message()));
+                }
             }
         }
 

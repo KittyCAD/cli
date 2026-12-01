@@ -8,9 +8,12 @@ use futures::SinkExt;
 use futures::StreamExt;
 use kittycad_modeling_cmds::ModelingCmd;
 use kittycad_modeling_cmds::exec_kcl::ExecKclProjectOk;
+use kittycad_modeling_cmds::format::Export3dFormat;
+use kittycad_modeling_cmds::format::KclExportFormat;
 use kittycad_modeling_cmds::websocket::ApiError;
 use kittycad_modeling_cmds::websocket::ErrorCode;
 use kittycad_modeling_cmds::websocket::OkWebSocketResponseData;
+use kittycad_modeling_cmds::websocket::RawFile;
 use kittycad_modeling_cmds::websocket::SuccessWebSocketResponse;
 use kittycad_modeling_cmds::websocket::WebSocketRequest;
 use kittycad_modeling_cmds::websocket::WebSocketResponse;
@@ -26,6 +29,16 @@ const CALL_ID: &str = "8fea640b-1257-4b44-94b3-66061dd2f3dc";
 const TIMEOUT: Duration = Duration::from_secs(15);
 
 async fn run_zoo(dir: &Path, args: &[&str], host: &str, configured: Option<&str>) -> Output {
+    run_zoo_with_execution(dir, args, host, configured, "1").await
+}
+
+async fn run_zoo_with_execution(
+    dir: &Path,
+    args: &[&str],
+    host: &str,
+    configured: Option<&str>,
+    engine_execution: &str,
+) -> Output {
     let config = tempfile::tempdir().unwrap();
     if let Some(format) = configured {
         std::fs::write(
@@ -40,7 +53,7 @@ async fn run_zoo(dir: &Path, args: &[&str], host: &str, configured: Option<&str>
         .env("ZOO_CONFIG_DIR", config.path())
         .env("ZOO_API_TOKEN", "local-test-token")
         .env("ZOO_HOST", host)
-        .env("ENGINE_EXECUTION", "1")
+        .env("ENGINE_EXECUTION", engine_execution)
         .env("ZOO_NO_UPDATE_NOTIFIER", "1")
         .env("NO_COLOR", "1")
         .env_remove("DEBUG")
@@ -231,6 +244,96 @@ async fn kcl_prints_command_and_session_errors() {
         tokio::time::timeout(TIMEOUT, server).await.unwrap().unwrap();
         assert!(output.stdout.is_empty());
         assert!(output_dir.read_dir().unwrap().next().is_none());
+    }
+}
+
+#[tokio::test]
+async fn solidworks_export_sends_kcl_source_and_preserves_the_server_decision() {
+    let project = tempfile::tempdir().unwrap();
+    let output_dir = project.path().join("output");
+    std::fs::create_dir(&output_dir).unwrap();
+    std::fs::create_dir(project.path().join("nested")).unwrap();
+    let sources = [
+        ("main.kcl", "import \"nested/main.kcl\" as shape\nx = 1\n"),
+        ("nested/main.kcl", "import \"dimensions.kcl\" as dimensions\nx = 2\n"),
+        ("nested/dimensions.kcl", "x = 3\n"),
+    ];
+    for (path, source) in sources {
+        std::fs::write(project.path().join(path), source).unwrap();
+    }
+    std::fs::write(project.path().join("unused.kcl"), "not part of this export\n").unwrap();
+    std::fs::write(project.path().join("unused.step"), b"unrelated CAD asset").unwrap();
+
+    for (allowed, engine_execution) in [(false, "0"), (true, "1")] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("http://{}", listener.local_addr().unwrap());
+        let message = "SolidWorks export is not enabled for this account. Contact support@zoo.dev to request access.";
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            loop {
+                let msg = ws.next().await.unwrap().unwrap();
+                match serde_json::from_str(msg.to_text().unwrap()).unwrap() {
+                    WebSocketRequest::Ping {} => continue,
+                    WebSocketRequest::ModelingCmdReq(request) => {
+                        let ModelingCmd::Export3d(export) = request.cmd else {
+                            panic!("expected a direct export command");
+                        };
+                        assert!(matches!(export.format, Export3dFormat::Kcl(KclExportFormat::Sldprt(_))));
+                        let source = export.kcl_source.unwrap();
+                        assert_eq!(source.entrypoint.to_string(), "main.kcl");
+                        assert_eq!(source.files.len(), sources.len());
+                        for (path, contents) in sources {
+                            let file = source.files.iter().find(|file| file.path.to_string() == path).unwrap();
+                            assert_eq!(file.contents, contents.as_bytes());
+                        }
+                        let request_id = Some(request.cmd_id.into());
+                        let msg = if allowed {
+                            let response = WebSocketResponse::success(
+                                request_id,
+                                OkWebSocketResponseData::Export {
+                                    files: vec![RawFile {
+                                        name: "part.sldprt".into(),
+                                        contents: b"part bytes".to_vec(),
+                                    }],
+                                },
+                            );
+                            Message::Binary(rmp_serde::to_vec_named(&response).unwrap().into())
+                        } else {
+                            let response = WebSocketResponse::failure(
+                                request_id,
+                                vec![ApiError {
+                                    error_code: ErrorCode::FeatureDisabled,
+                                    message: message.to_owned(),
+                                }],
+                            );
+                            Message::Text(serde_json::to_string(&response).unwrap().into())
+                        };
+                        ws.send(msg).await.unwrap();
+                        return;
+                    }
+                    other => panic!("unexpected websocket request: {other:?}"),
+                }
+            }
+        });
+
+        let args = ["kcl", "export", "main.kcl", "output", "--output-format", "sldprt"];
+        let output = run_zoo_with_execution(project.path(), &args, &host, None, engine_execution).await;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        tokio::time::timeout(TIMEOUT, server)
+            .await
+            .unwrap_or_else(|_| panic!("CLI did not send its export request: {stderr}"))
+            .unwrap();
+
+        if allowed {
+            assert_success(&output);
+            assert_eq!(std::fs::read(output_dir.join("part.sldprt")).unwrap(), b"part bytes");
+        } else {
+            assert_eq!(output.status.code(), Some(1));
+            assert!(stderr.contains(message), "{stderr}");
+            assert!(output.stdout.is_empty());
+            assert!(output_dir.read_dir().unwrap().next().is_none());
+        }
     }
 }
 
