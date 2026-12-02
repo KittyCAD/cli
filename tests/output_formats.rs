@@ -184,6 +184,7 @@ async fn kcl_prints_command_and_session_errors() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let host = format!("http://{}", listener.local_addr().unwrap());
         let message = "The modeling command failed. Contact Zoo Support for help.";
+        let allow_graphics = args == bounding_box_args;
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
@@ -196,7 +197,7 @@ async fn kcl_prints_command_and_session_errors() {
                         WebSocketResponse::success(Some(request_id), successful_kcl_execution())
                     }
                     WebSocketRequest::ModelingCmdReq(request) => match request.cmd {
-                        ModelingCmd::ToggleGraphics(_) => WebSocketResponse::success(
+                        ModelingCmd::ToggleGraphics(_) if allow_graphics => WebSocketResponse::success(
                             Some(request.cmd_id.into()),
                             OkWebSocketResponseData::Modeling {
                                 modeling_response: serde_json::from_value(json!({

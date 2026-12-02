@@ -67,7 +67,7 @@ struct ServerKclProgram<'a> {
 
 impl<'a> Context<'a> {
     /// Runs a KCL program and returns state needed for follow-up commands.
-    async fn run_kcl_program_locally_with_graphics(
+    async fn run_kcl_program_locally(
         &self,
         hostname: &str,
         program: &kcl_lib::Program,
@@ -86,12 +86,13 @@ impl<'a> Context<'a> {
         if baseurl != crate::DEFAULT_HOST {
             client.set_base_url(&baseurl);
         }
+        let initialize_graphics = settings.initialize_graphics;
         let exec_ctx = kcl_lib::ExecutorContext::new(&client, settings.inner(), kcl_version).await?;
         let mut exec_state = kcl_lib::ExecState::new(&exec_ctx);
-        // not all KCL commands run successfully without a graphics context (looking at you, PlaneSetColor).
-        // so for an arbitrary KCL file we always have to enable graphics.
-        exec_ctx.enable_engine_graphics_settings(&mut exec_state).await?;
-        exec_ctx.enable_engine_graphics(&mut exec_state).await?;
+        if initialize_graphics {
+            exec_ctx.enable_engine_graphics_settings(&mut exec_state).await?;
+            exec_ctx.enable_engine_graphics(&mut exec_state).await?;
+        }
         let (main_ref, session_data) = exec_ctx
             .run(program, &mut exec_state)
             .await
@@ -409,6 +410,7 @@ impl<'a> Context<'a> {
         settings: cmd_kcl::CliExecutorSettings,
         program: Option<ServerKclProgram<'_>>,
     ) -> Result<(Vec<OkWebSocketResponseData>, Option<ModelingSessionData>)> {
+        let initialize_graphics = program.is_some() && settings.initialize_graphics;
         let executor_settings = settings.inner();
         let ws = self.engine_ws_with_settings(hostname, &executor_settings).await?;
         let wsconfig = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
@@ -423,14 +425,7 @@ impl<'a> Context<'a> {
                 .unwrap_or(cmd_kcl::CliExecutorSettings::HEARTBEATS),
         ));
 
-        if let Some(ServerKclProgram {
-            filepath,
-            code,
-            project,
-            issue_check,
-        }) = program
-        {
-            // for arbitrary KCL we must always have graphics enabled because some KCL demands it.
+        if initialize_graphics {
             let graphics_on_request_id = ModelingCmdId(uuid::Uuid::new_v4());
             send_ws_request(
                 &mut write,
@@ -448,7 +443,15 @@ impl<'a> Context<'a> {
                 &mut session_data,
             )
             .await?;
+        }
 
+        if let Some(ServerKclProgram {
+            filepath,
+            code,
+            project,
+            issue_check,
+        }) = program
+        {
             let exec_request_id = uuid::Uuid::new_v4();
             send_ws_request(
                 &mut write,
@@ -549,7 +552,7 @@ impl<'a> Context<'a> {
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
 
         let run = self
-            .run_kcl_program_locally_with_graphics(hostname, &program, settings, filename, code)
+            .run_kcl_program_locally(hostname, &program, settings, filename, code)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -607,7 +610,7 @@ impl<'a> Context<'a> {
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
 
         let run = self
-            .run_kcl_program_locally_with_graphics(hostname, &program, settings, filename, code)
+            .run_kcl_program_locally(hostname, &program, settings, filename, code)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -671,7 +674,7 @@ impl<'a> Context<'a> {
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
 
         let run = self
-            .run_kcl_program_locally_with_graphics(hostname, &program, settings, filename, code)
+            .run_kcl_program_locally(hostname, &program, settings, filename, code)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -712,7 +715,7 @@ impl<'a> Context<'a> {
         output_format: kittycad_modeling_cmds::format::OutputFormat3d,
     ) -> Result<(Vec<RawFile>, Option<ModelingSessionData>)> {
         let run = self
-            .run_kcl_program_locally_with_graphics("", program, settings, filename, code)
+            .run_kcl_program_locally("", program, settings, filename, code)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -1348,7 +1351,7 @@ mod test {
         let settings = cmd_kcl::get_modeling_settings_from_project_toml(Path::new("-")).unwrap();
         let result = tokio::time::timeout(
             Duration::from_secs(5),
-            ctx.run_kcl_program_locally_with_graphics(
+            ctx.run_kcl_program_locally(
                 if host_source == "explicit" { &host } else { "" },
                 &program,
                 settings,

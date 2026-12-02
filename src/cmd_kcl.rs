@@ -167,7 +167,8 @@ impl crate::cmd::Command for CmdKclExport {
         let (code, filepath) = ctx.get_code_and_file_path(&self.input).await?;
 
         // Get the modeling settings from the project.toml if exists.
-        let settings = get_modeling_settings_from_project_toml(&filepath)?;
+        let mut settings = get_modeling_settings_from_project_toml(&filepath)?;
+        settings.initialize_graphics = false;
 
         let program = kcl_lib::Program::parse_no_errs(&code)
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(&filepath.display().to_string(), &code, err))?;
@@ -1839,12 +1840,19 @@ fn print_trace_link(io: &mut IoStreams, session_data: &Option<ModelingSessionDat
 #[derive(Clone, Debug)]
 /// selectively mutable wrapper around executor settings.
 /// enforces heartbeats and geo only settings in "parse don't validate" style
-pub struct CliExecutorSettings(kcl_lib::ExecutorSettings);
+pub struct CliExecutorSettings {
+    executor: kcl_lib::ExecutorSettings,
+    /// Initialize the renderer after connecting to the geometry-only engine.
+    pub(crate) initialize_graphics: bool,
+}
 
 impl CliExecutorSettings {
     fn new(mut settings: kcl_lib::ExecutorSettings) -> Self {
         settings.geometry_only = true;
-        Self(Self::with_heartbeats(settings))
+        Self {
+            executor: Self::with_heartbeats(settings),
+            initialize_graphics: true,
+        }
     }
 
     /// Send a heartbeat every N seconds.
@@ -1859,20 +1867,20 @@ impl CliExecutorSettings {
 
     /// consume to produce settings when ready to use
     pub fn inner(self) -> kcl_lib::ExecutorSettings {
-        self.0
+        self.executor
     }
 
     /// add the current file path to the ExecutorSettings
     pub fn with_current_file(&mut self, path: TypedPath) {
-        self.0.with_current_file(path);
+        self.executor.with_current_file(path);
     }
 
     fn with_ssao(&mut self) {
-        self.0.enable_ssao = true;
+        self.executor.enable_ssao = true;
     }
 
     fn with_replay(&mut self, replay: Option<String>) {
-        self.0.replay = replay;
+        self.executor.replay = replay;
     }
 }
 
