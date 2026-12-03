@@ -10,13 +10,12 @@ install:
 test:
     cargo nextest run
 
-# Prepare and commit a release from origin/main: just release <user_name> (requires toml-cli, curl, jq).
-[positional-arguments]
-release user_name:
+# Prepare and commit a release from origin/main: just release (requires toml-cli, curl, jq).
+release:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    user_name="$1"
+    user_name="$(whoami)"
     git check-ref-format --branch "$user_name/release" > /dev/null
     if [[ -n "$(git status --porcelain)" ]]; then
         echo "error: working tree must be clean before preparing a release" >&2
