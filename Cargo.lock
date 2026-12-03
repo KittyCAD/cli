@@ -2701,9 +2701,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-api"
-version = "0.2.198"
+version = "0.2.199"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b72f6fa82383c9c3abf7aa936e17a97cf13b447cae95864f9c43ea0c4b67740"
+checksum = "3f5a7b1b7c89e0ecc291d52aed03e228cfce06bcb14aa9caa4038ec3ac4aa6dc"
 dependencies = [
  "euler",
  "indexmap 2.14.0",
@@ -2723,9 +2723,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-engine-codec"
-version = "0.2.198"
+version = "0.2.199"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f286ac6fae94b445a60f515598ab24304d2e784c17149346687c95414272569"
+checksum = "61afbb4e56ff7a94663ce281db76f819d3d0053d2e5711f159ef759a83ca3f0d"
 dependencies = [
  "kittycad-modeling-cmds",
  "rmp-serde",
@@ -2734,9 +2734,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-error"
-version = "0.2.198"
+version = "0.2.199"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a13f79e0a2862d6ed7c9d81492f256a817195069e8c2aaa116bab116149943ff"
+checksum = "19ad6d474b3bcbeb060e7a63ecfc5a646c893513cb336f12603035a18a3d017e"
 dependencies = [
  "miette",
  "schemars 0.8.22",
@@ -2748,9 +2748,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-lib"
-version = "0.2.198"
+version = "0.2.199"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34168f6473c4af9dabf1d2aa890778a12f7927b2d3cf0ea91ad36e0ff8402f65"
+checksum = "32dd216e446340edce20814b54ec52ef9613776ea70456356932ec64171e395c"
 dependencies = [
  "ahash",
  "anyhow",
@@ -2818,18 +2818,18 @@ dependencies = [
 
 [[package]]
 name = "kcl-syntax"
-version = "0.2.198"
+version = "0.2.199"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a91d95ddfa3228b54a9910ce5ae7e562312b8966bbde39a90601afa821a44f0"
+checksum = "6c71339d512707f487ed09c665607a6b50791e3d16e754dcc1f3101fdd6273fe"
 dependencies = [
  "logos",
 ]
 
 [[package]]
 name = "kcl-test-server"
-version = "0.2.198"
+version = "0.2.199"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16c3d229c6664ec991f32652170953ed7f3fea372fc16f722965ebe5b5bc0d82"
+checksum = "c14ef9d5c905dac98be3b9219a4e3a466b87503583504cbd5cd05f5adc56b558"
 dependencies = [
  "anyhow",
  "http-body-util",
@@ -2895,9 +2895,9 @@ dependencies = [
 
 [[package]]
 name = "kittycad-modeling-cmds"
-version = "0.2.267"
+version = "0.2.268"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae53a9912b32911b1a608771a0c62c92ab501f53397f3e3a1c7034ea57c0c123"
+checksum = "8f13101d21d60c09f25bcd71042cb13a47c8978be9bc23bcbd8808fc3f27dcb1"
 dependencies = [
  "bon",
  "chrono",
@@ -6949,7 +6949,7 @@ checksum = "94f63c051f4fe3c1509da62131a678643c5b6fbdc9273b2b79d4378ebda003d2"
 
 [[package]]
 name = "zoo"
-version = "0.2.213"
+version = "0.2.214"
 dependencies = [
  "anyhow",
  "async-trait",
