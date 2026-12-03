@@ -49,6 +49,6 @@ release user_name:
     set_toml dependencies.kittycad-modeling-cmds.version "$modeling_cmds_version"
 
     cargo check
-    git add -- Cargo.toml Cargo.lock
+    git add --update
     git commit -m "Release ${new_version} and bump kcl to ${kcl_lib_version} and kittycad-modeling-cmds to ${modeling_cmds_version}"
     printf '%s\n' "After merging this branch, pull main, check out the merge commit, and run 'make tag'"
