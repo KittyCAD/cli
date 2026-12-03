@@ -137,13 +137,7 @@ pub async fn run_copilot_tui(
     let _use_color = ctx.io.color_enabled() && ctx.io.is_stderr_tty();
 
     // Connect websocket
-    let param_conversation_id = None;
-    let param_pr = None;
-    let param_replay = None;
-    let (upgraded, _headers) = client
-        .ml()
-        .copilot_ws(param_conversation_id, param_pr, param_replay, None)
-        .await?;
+    let (upgraded, _headers) = client.ml().copilot_ws(kittycad::ml::CopilotWsParams::default()).await?;
     let ws = WebSocketStream::from_raw_socket(upgraded, Role::Client, None).await;
     let (mut write, mut read) = ws.split();
 

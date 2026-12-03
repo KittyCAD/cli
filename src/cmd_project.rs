@@ -10,8 +10,6 @@ use clap::Parser;
 
 use crate::types::FormatOutput;
 
-const PROJECT_ARCHIVE_ACCEPT: &str = "application/x-tar";
-
 async fn collect_project_pages<P, F, Fut>(mut fetch_page: F) -> Result<Vec<P::Item>>
 where
     P: kittycad::types::paginate::Pagination,
@@ -197,19 +195,11 @@ impl crate::cmd::Command for CmdProjectDownload {
         crate::project::ensure_download_destination(&self.output_dir, self.force)?;
         let environment = ctx.project_cloud_environment_name("")?;
 
-        let endpoint = format!("/user/projects/{}/download", self.id);
-        let resp = ctx
-            .raw_http_request("", reqwest::Method::GET, &endpoint)?
-            .header(reqwest::header::ACCEPT, PROJECT_ARCHIVE_ACCEPT)
-            .send()
+        let client = ctx.api_client("")?;
+        let body = client
+            .projects()
+            .download(None, Some(kittycad::types::ProjectArchiveFormat::Tar), self.id)
             .await?;
-        let status = resp.status();
-        if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            anyhow::bail!("{} {}", status, body);
-        }
-
-        let body = resp.bytes().await?;
         let project_root = extract_project_archive(body.as_ref(), &self.output_dir)?;
         let project_toml = project_root.join("project.toml");
         crate::project::persist_cloud_project_id(&project_toml, &environment, self.id)?;
@@ -462,17 +452,27 @@ impl crate::cmd::Command for CmdProjectUpload {
 
         let project = if let Some(id) = existing_id {
             let existing = client.projects().get(id).await?;
-            let body = ProjectUpsertBody {
+            let body = kittycad::types::UpdateProjectRequest {
+                category_ids: Vec::new(),
+                deleted_paths: None,
+                description: Some(self.description.clone().unwrap_or(existing.description)),
+                entrypoint_path: None,
+                expected_revision: None,
+                library_id: None,
+                publication_status: None,
                 title: self.title.clone().unwrap_or(existing.title),
-                description: self.description.clone().unwrap_or(existing.description),
             };
-            update_project_with_body(ctx, attachments, id, &body).await?
+            client.projects().update(attachments, id, &body).await?
         } else {
-            let body = ProjectUpsertBody {
+            let body = kittycad::types::CreateProjectRequest {
+                category_ids: Vec::new(),
+                description: Some(self.description.clone().unwrap_or_default()),
+                entrypoint_path: None,
+                library_id: None,
+                publication_status: None,
                 title: self.title.clone().unwrap_or_else(|| default_project_title(&local.root)),
-                description: self.description.clone().unwrap_or_default(),
             };
-            create_project_with_body(ctx, attachments, &body).await?
+            client.projects().create(attachments, &body).await?
         };
 
         crate::project::persist_cloud_project_id(&local.project_toml, &environment, project.id)?;
@@ -492,74 +492,12 @@ impl crate::cmd::Command for CmdProjectUpload {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
-struct ProjectUpsertBody {
-    title: String,
-    description: String,
-}
-
 fn default_project_title(root: &std::path::Path) -> String {
     root.file_name()
         .and_then(|name| name.to_str())
         .filter(|name| !name.is_empty())
         .unwrap_or("project")
         .to_string()
-}
-
-fn build_project_form(
-    attachments: Vec<kittycad::types::multipart::Attachment>,
-    body: &ProjectUpsertBody,
-) -> Result<reqwest::multipart::Form> {
-    use std::convert::TryInto;
-
-    let mut form = reqwest::multipart::Form::new();
-    let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(body)?);
-    json_part = json_part.file_name("body.json");
-    json_part = json_part.mime_str("application/json")?;
-    form = form.part("body", json_part);
-
-    for attachment in attachments {
-        form = form.part(attachment.name.clone(), attachment.try_into()?);
-    }
-
-    Ok(form)
-}
-
-async fn create_project_with_body(
-    ctx: &crate::context::Context<'_>,
-    attachments: Vec<kittycad::types::multipart::Attachment>,
-    body: &ProjectUpsertBody,
-) -> Result<kittycad::types::ProjectResponse> {
-    let req = ctx.raw_http_request("", reqwest::Method::POST, "/user/projects")?;
-    send_project_form(req, attachments, body).await
-}
-
-async fn update_project_with_body(
-    ctx: &crate::context::Context<'_>,
-    attachments: Vec<kittycad::types::multipart::Attachment>,
-    id: uuid::Uuid,
-    body: &ProjectUpsertBody,
-) -> Result<kittycad::types::ProjectResponse> {
-    let endpoint = format!("/user/projects/{id}");
-    let req = ctx.raw_http_request("", reqwest::Method::PUT, &endpoint)?;
-    send_project_form(req, attachments, body).await
-}
-
-async fn send_project_form(
-    req: reqwest::RequestBuilder,
-    attachments: Vec<kittycad::types::multipart::Attachment>,
-    body: &ProjectUpsertBody,
-) -> Result<kittycad::types::ProjectResponse> {
-    let form = build_project_form(attachments, body)?;
-    let resp = req.multipart(form).send().await?;
-    let status = resp.status();
-    let text = resp.text().await.unwrap_or_default();
-
-    if !status.is_success() {
-        anyhow::bail!("{} {}", status, text);
-    }
-
-    serde_json::from_str(&text).with_context(|| format!("failed to parse project response body: {text}"))
 }
 
 #[cfg(test)]
