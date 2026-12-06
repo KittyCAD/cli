@@ -235,7 +235,11 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 | kittycad::types::MlCopilotServerMessage::Attachments { .. } => {}
                 kittycad::types::MlCopilotServerMessage::ModesResponse { .. }
                 | kittycad::types::MlCopilotServerMessage::KclMigrationOperation { .. }
-                | kittycad::types::MlCopilotServerMessage::KclMigrationApplication { .. }
+                | kittycad::types::MlCopilotServerMessage::Activity(_)
+                | kittycad::types::MlCopilotServerMessage::ReplayPage { .. }
+                | kittycad::types::MlCopilotServerMessage::ReplayPageError { .. }
+                | kittycad::types::MlCopilotServerMessage::AttachmentById { .. }
+                | kittycad::types::MlCopilotServerMessage::AttachmentByIdError { .. }
                 | kittycad::types::MlCopilotServerMessage::ClientCommandRequest { .. }
                 | kittycad::types::MlCopilotServerMessage::RequestAttachments { .. }
                 | kittycad::types::MlCopilotServerMessage::AttachmentsLoaded { .. }

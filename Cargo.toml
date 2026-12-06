@@ -132,7 +132,7 @@ incremental = true
 debug = 0
 
 [patch.crates-io]
-# kcl-lib = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
-# kcl-api = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
-# kcl-error = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
-# kcl-test-server = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
+kcl-lib = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
+kcl-api = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
+kcl-error = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }
+kcl-test-server = { git = "https://github.com/KittyCAD/modeling-app", branch = "main" }

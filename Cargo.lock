@@ -2702,8 +2702,7 @@ dependencies = [
 [[package]]
 name = "kcl-api"
 version = "0.2.199"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f5a7b1b7c89e0ecc291d52aed03e228cfce06bcb14aa9caa4038ec3ac4aa6dc"
+source = "git+https://github.com/KittyCAD/modeling-app?branch=main#37307cdd4ecf568e15be3f0283416da357ad925c"
 dependencies = [
  "euler",
  "indexmap 2.14.0",
@@ -2724,8 +2723,7 @@ dependencies = [
 [[package]]
 name = "kcl-engine-codec"
 version = "0.2.199"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61afbb4e56ff7a94663ce281db76f819d3d0053d2e5711f159ef759a83ca3f0d"
+source = "git+https://github.com/KittyCAD/modeling-app?branch=main#37307cdd4ecf568e15be3f0283416da357ad925c"
 dependencies = [
  "kittycad-modeling-cmds",
  "rmp-serde",
@@ -2735,8 +2733,7 @@ dependencies = [
 [[package]]
 name = "kcl-error"
 version = "0.2.199"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19ad6d474b3bcbeb060e7a63ecfc5a646c893513cb336f12603035a18a3d017e"
+source = "git+https://github.com/KittyCAD/modeling-app?branch=main#37307cdd4ecf568e15be3f0283416da357ad925c"
 dependencies = [
  "miette",
  "schemars 0.8.22",
@@ -2749,8 +2746,7 @@ dependencies = [
 [[package]]
 name = "kcl-lib"
 version = "0.2.199"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32dd216e446340edce20814b54ec52ef9613776ea70456356932ec64171e395c"
+source = "git+https://github.com/KittyCAD/modeling-app?branch=main#37307cdd4ecf568e15be3f0283416da357ad925c"
 dependencies = [
  "ahash",
  "anyhow",
@@ -2780,7 +2776,7 @@ dependencies = [
  "kcl-engine-codec",
  "kcl-error",
  "kcl-syntax",
- "kittycad 0.7.0",
+ "kittycad",
  "kittycad-modeling-cmds",
  "lazy_static",
  "libm",
@@ -2819,8 +2815,7 @@ dependencies = [
 [[package]]
 name = "kcl-syntax"
 version = "0.2.199"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c71339d512707f487ed09c665607a6b50791e3d16e754dcc1f3101fdd6273fe"
+source = "git+https://github.com/KittyCAD/modeling-app?branch=main#37307cdd4ecf568e15be3f0283416da357ad925c"
 dependencies = [
  "logos",
 ]
@@ -2828,8 +2823,7 @@ dependencies = [
 [[package]]
 name = "kcl-test-server"
 version = "0.2.199"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c14ef9d5c905dac98be3b9219a4e3a466b87503583504cbd5cd05f5adc56b558"
+source = "git+https://github.com/KittyCAD/modeling-app?branch=main#37307cdd4ecf568e15be3f0283416da357ad925c"
 dependencies = [
  "anyhow",
  "http-body-util",
@@ -2840,44 +2834,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
-]
-
-[[package]]
-name = "kittycad"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff4da2d8330036b2f0c482ed4d207b075c05a63f1da597e69290d83ffc9fbf4a"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "bigdecimal",
- "bytes",
- "chrono",
- "clap",
- "data-encoding",
- "futures",
- "getrandom 0.3.4",
- "getrandom 0.4.3",
- "http",
- "itertools 0.14.0",
- "log",
- "mime_guess",
- "openapitor-runtime",
- "parse-display",
- "phonenumber",
- "rand 0.9.4",
- "reqwest",
- "schemars 0.8.22",
- "serde",
- "serde_bytes",
- "serde_json",
- "serde_urlencoded",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "uuid",
 ]
 
 [[package]]
@@ -7013,7 +6969,7 @@ dependencies = [
  "kcl-error",
  "kcl-lib",
  "kcl-test-server",
- "kittycad 0.8.0",
+ "kittycad",
  "kittycad-modeling-cmds",
  "log",
  "miette",
