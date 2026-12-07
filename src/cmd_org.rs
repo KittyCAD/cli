@@ -903,24 +903,14 @@ pub struct CmdOrgDatasetConversionDownloadOriginal {
 #[async_trait::async_trait(?Send)]
 impl crate::cmd::Command for CmdOrgDatasetConversionDownloadOriginal {
     async fn run(&self, ctx: &mut crate::context::Context) -> Result<()> {
-        let endpoint = format!(
-            "/org/datasets/{}/conversions/{}/original",
-            self.dataset_id, self.conversion_id
-        );
-        let resp = ctx
-            .raw_http_request("", reqwest::Method::GET, &endpoint)?
-            .send()
+        let client = ctx.api_client("")?;
+        let resp = client
+            .orgs()
+            .download_dataset_conversion_original_with_response(self.conversion_id, self.dataset_id)
             .await?;
-        let status = resp.status();
-        let headers = resp.headers().clone();
+        let default_filename = filename_from_content_disposition(resp.headers())
+            .unwrap_or_else(|| format!("{}-original", self.conversion_id));
         let bytes = resp.bytes().await?;
-        if !status.is_success() {
-            let body = String::from_utf8_lossy(&bytes);
-            anyhow::bail!("{status} {body}");
-        }
-
-        let default_filename =
-            filename_from_content_disposition(&headers).unwrap_or_else(|| format!("{}-original", self.conversion_id));
         if let Some(path) = write_binary_artifact(ctx, self.output.as_deref(), &default_filename, &bytes)? {
             writeln!(
                 ctx.io.out,

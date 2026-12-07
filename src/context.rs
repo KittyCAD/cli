@@ -82,7 +82,7 @@ impl<'a> Context<'a> {
         let (host, baseurl) = self.resolve_api_host_and_baseurl(hostname)?;
         let token = self.config.get(&host, "token")?;
         let mut client =
-            kittycad::Client::new_from_reqwest(token, self.http_client_builder(), self.websocket_client_builder());
+            kittycad_kcl::Client::new_from_reqwest(token, self.http_client_builder(), self.websocket_client_builder());
         if baseurl != crate::DEFAULT_HOST {
             client.set_base_url(&baseurl);
         }
@@ -207,27 +207,6 @@ impl<'a> Context<'a> {
         }
 
         Ok(client)
-    }
-
-    pub fn raw_http_request(
-        &self,
-        hostname: &str,
-        method: reqwest::Method,
-        uri: &str,
-    ) -> Result<reqwest::RequestBuilder> {
-        let (host, baseurl) = self.resolve_api_host_and_baseurl(hostname)?;
-        let token = self.config.get(&host, "token")?;
-        let client = self.http_client_builder().build()?;
-        let url = if uri.starts_with("https://") || uri.starts_with("http://") {
-            uri.to_string()
-        } else {
-            format!("{}/{}", baseurl.trim_end_matches('/'), uri.trim_start_matches('/'))
-        };
-
-        Ok(client.request(method, url).bearer_auth(token).header(
-            reqwest::header::ACCEPT,
-            reqwest::header::HeaderValue::from_static("application/json"),
-        ))
     }
 
     /// Return the global host override if set.
