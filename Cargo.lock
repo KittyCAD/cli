@@ -2701,9 +2701,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-api"
-version = "0.2.199"
+version = "0.2.200"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f5a7b1b7c89e0ecc291d52aed03e228cfce06bcb14aa9caa4038ec3ac4aa6dc"
+checksum = "9cbf9d2a99e22bc0df6b5adb6f1750bae08f967f068cc8d6a2a0870af6c5195a"
 dependencies = [
  "euler",
  "indexmap 2.14.0",
@@ -2723,9 +2723,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-engine-codec"
-version = "0.2.199"
+version = "0.2.200"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61afbb4e56ff7a94663ce281db76f819d3d0053d2e5711f159ef759a83ca3f0d"
+checksum = "e6a293a192e6362858ccb0fa4b2a4c6801aec7f2ca1c396c6aaf690c7ed62a7f"
 dependencies = [
  "kittycad-modeling-cmds",
  "rmp-serde",
@@ -2734,9 +2734,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-error"
-version = "0.2.199"
+version = "0.2.200"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19ad6d474b3bcbeb060e7a63ecfc5a646c893513cb336f12603035a18a3d017e"
+checksum = "620c87a2b37df4bf14701b45b2fa2cf51346a5f89ccffa46fef213fceedd2781"
 dependencies = [
  "miette",
  "schemars 0.8.22",
@@ -2748,9 +2748,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-lib"
-version = "0.2.199"
+version = "0.2.200"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32dd216e446340edce20814b54ec52ef9613776ea70456356932ec64171e395c"
+checksum = "9d9a2cf3117161b2c56645d0d953e7a5a4ef10a2da93fe6121bf82cc9ff009fa"
 dependencies = [
  "ahash",
  "anyhow",
@@ -2780,7 +2780,7 @@ dependencies = [
  "kcl-engine-codec",
  "kcl-error",
  "kcl-syntax",
- "kittycad 0.7.0",
+ "kittycad",
  "kittycad-modeling-cmds",
  "lazy_static",
  "libm",
@@ -2818,18 +2818,18 @@ dependencies = [
 
 [[package]]
 name = "kcl-syntax"
-version = "0.2.199"
+version = "0.2.200"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c71339d512707f487ed09c665607a6b50791e3d16e754dcc1f3101fdd6273fe"
+checksum = "a510a484ba307b45c9b07f0ea7064651268a629c933904b0e6c368a3f122e8a4"
 dependencies = [
  "logos",
 ]
 
 [[package]]
 name = "kcl-test-server"
-version = "0.2.199"
+version = "0.2.200"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c14ef9d5c905dac98be3b9219a4e3a466b87503583504cbd5cd05f5adc56b558"
+checksum = "b2c97e7abbad38e3a36ba645045555407d4003122fd77372820a5a262d8c341b"
 dependencies = [
  "anyhow",
  "http-body-util",
@@ -2840,47 +2840,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
-]
-
-[[package]]
-name = "kittycad"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff4da2d8330036b2f0c482ed4d207b075c05a63f1da597e69290d83ffc9fbf4a"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "bigdecimal",
- "bytes",
- "chrono",
- "clap",
- "data-encoding",
- "futures",
- "getrandom 0.3.4",
- "getrandom 0.4.3",
- "http",
- "itertools 0.14.0",
- "log",
- "mime_guess",
- "openapitor-runtime",
- "parse-display",
- "phonenumber",
- "rand 0.9.4",
- "reqwest",
- "reqwest-middleware",
- "reqwest-retry",
- "reqwest-tracing",
- "schemars 0.8.22",
- "serde",
- "serde_bytes",
- "serde_json",
- "serde_urlencoded",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "uuid",
 ]
 
 [[package]]
@@ -2936,9 +2895,9 @@ dependencies = [
 
 [[package]]
 name = "kittycad-modeling-cmds"
-version = "0.2.268"
+version = "0.2.270"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f13101d21d60c09f25bcd71042cb13a47c8978be9bc23bcbd8808fc3f27dcb1"
+checksum = "b37f3b53fb5485b2bc5f61e924c712a27489172df8ca25179157348eee1785ee"
 dependencies = [
  "bon",
  "chrono",
@@ -6990,7 +6949,7 @@ checksum = "94f63c051f4fe3c1509da62131a678643c5b6fbdc9273b2b79d4378ebda003d2"
 
 [[package]]
 name = "zoo"
-version = "0.2.214"
+version = "0.2.215"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7016,8 +6975,7 @@ dependencies = [
  "kcl-error",
  "kcl-lib",
  "kcl-test-server",
- "kittycad 0.7.0",
- "kittycad 0.8.0",
+ "kittycad",
  "kittycad-modeling-cmds",
  "log",
  "miette",

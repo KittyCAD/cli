@@ -1,6 +1,6 @@
 [package]
 name = "zoo"
-version = "0.2.214"
+version = "0.2.215"
 edition = "2024"
 
 [workspace]
@@ -38,18 +38,16 @@ image = { version = "0.25", default-features = false, features = [
   "jpeg",
 ] }
 itertools = "0.15.0"
-kcl-error = "=0.2.199"
-kcl-lib = { version = "=0.2.199", features = ["disable-println"] }
-kcl-test-server = "=0.2.199"
+kcl-error = "=0.2.200"
+kcl-lib = { version = "=0.2.200", features = ["disable-println"] }
+kcl-test-server = "=0.2.200"
 kittycad = { version = "0.8.0", features = [
   "clap",
   "tabled",
   "requests",
   "retry",
 ] }
-# kcl-lib still uses SDK 0.7; keep retries enabled for its local engine connections.
-kittycad-kcl = { package = "kittycad", version = "0.7.0" }
-kittycad-modeling-cmds = { version = "0.2.268", features = [
+kittycad-modeling-cmds = { version = "0.2.270", features = [
   "exec-kcl",
   "websocket",
   "tabled",

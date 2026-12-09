@@ -34,7 +34,7 @@ release:
     current_version=$(git show origin/main:Cargo.toml | toml get --raw /dev/stdin package.version)
     IFS=. read -r major minor patch <<< "$current_version"
     new_version="$major.$minor.$((patch + 1))"
-    git switch -c "$user_name/release-$new_version" origin/main
+    git switch --no-track -c "$user_name/release-$new_version" origin/main
 
     set_toml() {
         local new_cargo_toml
