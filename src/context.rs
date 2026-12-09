@@ -79,13 +79,7 @@ impl<'a> Context<'a> {
             use_new_parser: RuntimeFlag::Unset,
         });
         let kcl_version = program.language_version()?;
-        let (host, baseurl) = self.resolve_api_host_and_baseurl(hostname)?;
-        let token = self.config.get(&host, "token")?;
-        let mut client =
-            kittycad_kcl::Client::new_from_reqwest(token, self.http_client_builder(), self.websocket_client_builder());
-        if baseurl != crate::DEFAULT_HOST {
-            client.set_base_url(&baseurl);
-        }
+        let client = self.api_client(hostname)?;
         let exec_ctx = kcl_lib::ExecutorContext::new(&client, settings.inner(), kcl_version).await?;
         let mut exec_state = kcl_lib::ExecState::new(&exec_ctx);
         // not all KCL commands run successfully without a graphics context (looking at you, PlaneSetColor).
