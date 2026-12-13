@@ -2325,6 +2325,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "icy_sixel"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccc0a9c4770bc47b0a933256a496cfb8b6531f753ea9bccb19c6dff0ff7273fc"
+
+[[package]]
 name = "ident_case"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6385,6 +6391,7 @@ dependencies = [
  "base64 0.22.1",
  "console 0.16.2",
  "crossterm",
+ "icy_sixel",
  "image",
  "tempfile",
  "termcolor",
