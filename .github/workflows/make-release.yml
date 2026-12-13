@@ -111,7 +111,7 @@ jobs:
       - name: Combine installation instructions and check artifacts
         shell: bash
         run: |
-          echo 'These instructions are meant as an easy way to install. Unix snippets use `sha256sum`; macOS users may need `coreutils` for that command.' > release.md
+          echo 'On macOS (Intel or Apple silicon), install the latest [Homebrew](https://brew.sh/) package with `brew install kittycad/kittycad/kittycad`. To install this release manually, follow the instructions for your platform below. On Unix, replace `/usr/local/bin` with a writable directory on your `PATH` if needed. On macOS, `shasum -a 256` can replace `sha256sum`.' > release.md
           echo "" >> release.md
           targets=(
             x86_64-apple-darwin
