@@ -483,6 +483,7 @@ impl crate::cmd::Command for CmdAuthStatus {
                     }
                     let success_icon = cs.success_icon();
                     host_status.push(format!("{success_icon} Token: {token_display}"));
+                    host_status.extend(session.block_message.map(|msg| format!("{} {msg}", cs.warning_icon())));
                 }
                 Err(err) => {
                     let failure_icon = cs.failure_icon();
