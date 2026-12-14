@@ -400,6 +400,9 @@ pub struct CmdKclSnapshot {
     /// Positive padding will zoom out, negative padding will zoom in (and therefore crop).
     /// e.g. padding = 0.2 means the view will span 120% of the object(s) bounding box,
     /// and padding = -0.2 means the view will span 80% of the object(s) bounding box.
+    ///
+    /// To measure the silhouette's pixel offsets in a PNG with a transparent background, count fully transparent
+    /// columns from the left (X) and rows from the bottom (Y), even when padding is zero.
     #[clap(long, default_value = "0.1", allow_negative_numbers = true)]
     pub camera_padding: f32,
 }
