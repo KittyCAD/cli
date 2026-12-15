@@ -6,6 +6,7 @@ use std::str::FromStr;
 use anyhow::Result;
 use base64::prelude::*;
 use clap::Parser;
+use clap::builder::TypedValueParser;
 use kittycad_modeling_cmds::ModelingCmd;
 use kittycad_modeling_cmds::ok_response::OkModelingCmdResponse;
 use kittycad_modeling_cmds::shared::FileImportFormat;
@@ -477,7 +478,11 @@ pub struct CmdFileMass {
     material_density: f32,
 
     /// Material density unit.
-    #[clap(long = "material-density-unit", value_enum)]
+    #[clap(
+        long = "material-density-unit",
+        value_parser = clap::value_parser!(kcmc::units::UnitDensity)
+            .try_map(|unit| unit.to_string().parse::<kittycad::types::UnitDensity>())
+    )]
     material_density_unit: kittycad::types::UnitDensity,
 
     /// Output format.
@@ -634,7 +639,11 @@ pub struct CmdFileDensity {
     pub format: Option<crate::types::FormatOutput>,
 
     /// Output unit.
-    #[clap(long = "output-unit", short = 'u', value_enum)]
+    #[clap(
+        long = "output-unit", short = 'u',
+        value_parser = clap::value_parser!(kcmc::units::UnitDensity)
+            .try_map(|unit| unit.to_string().parse::<kittycad::types::UnitDensity>())
+    )]
     pub output_unit: kittycad::types::UnitDensity,
 }
 
@@ -826,6 +835,41 @@ mod test {
     use pretty_assertions::assert_eq;
 
     use crate::cmd::Command;
+
+    #[test]
+    fn file_density_units_accept_kcl_spellings() {
+        use clap::Parser;
+        use kittycad::types::UnitDensity;
+
+        for (expected, spellings) in [
+            (UnitDensity::KgM3, ["kg:m3", "kgm3", "kg-m3"]),
+            (UnitDensity::LbFt3, ["lb:ft3", "lbft3", "lb-ft3"]),
+        ] {
+            for spelling in spellings {
+                let mass = super::CmdFileMass::try_parse_from([
+                    "mass",
+                    "model.step",
+                    "--material-density=1",
+                    "--material-density-unit",
+                    spelling,
+                    "--output-unit=kg",
+                ])
+                .unwrap();
+                assert_eq!(mass.material_density_unit, expected);
+
+                let density = super::CmdFileDensity::try_parse_from([
+                    "density",
+                    "model.step",
+                    "--material-mass=1",
+                    "--material-mass-unit=kg",
+                    "--output-unit",
+                    spelling,
+                ])
+                .unwrap();
+                assert_eq!(density.output_unit, expected);
+            }
+        }
+    }
 
     pub struct TestItem {
         name: String,
