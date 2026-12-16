@@ -10,6 +10,7 @@ fn run_config(config_dir: &Path, args: &[&str], host: Option<&str>) -> String {
         .env("NO_COLOR", "1")
         .env_remove("DEBUG")
         .env_remove("ZOO_HOST")
+        .env_remove("ZOO_PROMPT")
         .env_remove("ZOO_BROWSER");
     if let Some(host) = host {
         cmd.env("ZOO_HOST", host);
@@ -70,5 +71,19 @@ fn config_commands_preserve_host_keys_without_panicking() {
                     .contains("browser=test-browser")
             );
         }
+    }
+}
+
+#[test]
+fn blank_config_uses_default_prompt() {
+    let config = tempfile::tempdir().unwrap();
+    let path = config.path().join("config.toml");
+    for contents in ["", " \t\r\n"] {
+        std::fs::write(&path, contents).unwrap();
+        assert_eq!(
+            run_config(config.path(), &["config", "get", "prompt"], None),
+            "enabled\n"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), contents);
     }
 }
