@@ -1778,17 +1778,18 @@ impl crate::cmd::Command for CmdKclLint {
                 )
             };
 
-            println!(
+            writeln!(
+                ctx.io.out,
                 "{}:{}:{}: [{}] {}",
                 path,
                 start.line + 1,
                 start.character + 1,
                 discovered_finding.finding.code,
                 title,
-            );
+            )?;
 
             if self.descriptions {
-                println!("\n{}", discovered_finding.finding.description);
+                writeln!(ctx.io.out, "\n{}", discovered_finding.finding.description)?;
             }
 
             if self.show_code {
@@ -1796,18 +1797,20 @@ impl crate::cmd::Command for CmdKclLint {
                     unimplemented!()
                 }
                 let printable_line = code.lines().collect::<Vec<&str>>()[start.line as usize];
-                println!(
+                writeln!(
+                    ctx.io.out,
                     "\n\x1b[38;5;248m{}\x1b[38;5;208;1m{}\x1b[38;5;248m{}\x1b[0m",
                     &printable_line[..(start.character as usize)],
                     &printable_line[(start.character as usize)..(end.character as usize)],
                     &printable_line[(end.character as usize)..],
-                );
-                println!(
+                )?;
+                writeln!(
+                    ctx.io.out,
                     "{}{} ↖ right here",
                     " ".repeat(start.character as usize),
                     "▔".repeat((end.character - start.character) as usize)
-                );
-                println!("\n");
+                )?;
+                writeln!(ctx.io.out, "\n")?;
             }
         }
 

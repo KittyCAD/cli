@@ -116,6 +116,7 @@ test-context = "0.5.8"
 image = "ghcr.io/cross-rs/x86_64-pc-windows-gnu@sha256:faf3c23e786ee681c32737331d76ef1a29d4c1d26f5c219ebd335a3f60d22629"
 
 [workspace.lints.clippy]
+print_stdout = "warn"
 redundant_clone = "warn"
 
 [lints]
