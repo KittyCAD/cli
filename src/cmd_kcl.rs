@@ -1793,7 +1793,11 @@ impl crate::cmd::Command for CmdKclLint {
 
             if self.show_code {
                 if start.line != end.line {
-                    unimplemented!()
+                    let range = discovered_finding.pos.start()..discovered_finding.pos.end();
+                    if let Some(snippet) = code.get(range) {
+                        println!("\n\x1b[38;5;208;1m{snippet}\x1b[0m\n");
+                    }
+                    continue;
                 }
                 let printable_line = code.lines().collect::<Vec<&str>>()[start.line as usize];
                 println!(

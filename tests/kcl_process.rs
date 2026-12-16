@@ -124,6 +124,22 @@ fn analyze_cube(extra_args: &[&str]) -> serde_json::Value {
 }
 
 #[test]
+fn kcl_lint_show_code_prints_multiline_and_following_findings() {
+    let project = tempfile::tempdir().unwrap();
+    let config = tempfile::tempdir().unwrap();
+    let multiline = "angle(\n    [line1, line2]\n  )";
+    let code = format!("sketch(on = XY) {{\n  {multiline} == 60deg\n  angle([line2, line3]) == 90deg\n}}\n");
+    std::fs::write(project.path().join("main.kcl"), code).unwrap();
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = run_zoo(&args, project.path(), config.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains(multiline), "{stdout}");
+    assert!(stdout.contains("angle([line2, line3])"), "{stdout}");
+}
+
+#[test]
 fn kcl_analyze_child_process_returns_expected_default_properties() {
     let json = analyze_cube(&[]);
     assert_quantity(&json["volume"], "volume", 2e-9, "m3");
