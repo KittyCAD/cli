@@ -236,7 +236,7 @@ async fn do_main(mut args: Vec<String>, ctx: &mut crate::context::Context<'_>) -
                 ctx.io.err_out.write_all(&stderr)?;
             }
 
-            return Ok(ecode.code().unwrap_or(0));
+            return Ok(ecode.code().unwrap_or(1));
         }
 
         // So we handled if the alias was a shell.

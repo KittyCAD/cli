@@ -462,6 +462,18 @@ async fn login_persists_credentials_for_following_command(ctx: &mut MainContext)
     .await;
 }
 
+#[cfg(unix)]
+#[tokio::test]
+#[serial_test::serial]
+async fn shell_alias_terminated_by_signal_returns_failure() -> Result<()> {
+    let mut config = TestConfig::new()?;
+    config.aliases()?.add("terminate", "!kill -TERM $$")?;
+
+    let item = TestItem::new("shell alias terminated by signal", svec!["zoo", "terminate"]).exit_code(1);
+    run_test_item_with_config(&mut config, item).await;
+    Ok(())
+}
+
 cli_tests! {
     existing_command(_ctx) => {
         TestItem::new("existing command", svec!["zoo", "completion"])
