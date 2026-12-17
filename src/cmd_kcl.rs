@@ -2,11 +2,11 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::str::FromStr;
 
+use anyhow::Context;
 use anyhow::Result;
 use clap::Parser;
 use image::DynamicImage;
 use image::ImageReader;
-use kcl_lib::ToLspRange;
 use kcl_lib::TypedPath;
 use kcl_lib::unit_conversion::ToKcmc;
 use kcmc::format::Export3dFormat;
@@ -1765,9 +1765,14 @@ impl crate::cmd::Command for CmdKclLint {
         let program = kcl_lib::Program::parse_no_errs(&code)?;
 
         for discovered_finding in program.lint_all()? {
-            let finding_range = discovered_finding.pos.to_lsp_range(&code);
-            let start = finding_range.start;
-            let end = finding_range.end;
+            let range = discovered_finding.pos;
+            let (through_finding, after) = code
+                .split_at_checked(range.end())
+                .context("Invalid KCL lint end offset")?;
+            let (before, highlighted) = through_finding
+                .split_at_checked(range.start())
+                .context("Invalid KCL lint start offset")?;
+            let prefix = before.rsplit('\n').next().unwrap_or_default();
 
             let title = if discovered_finding.description.is_empty() {
                 discovered_finding.finding.title.to_owned()
@@ -1778,36 +1783,35 @@ impl crate::cmd::Command for CmdKclLint {
                 )
             };
 
-            println!(
+            writeln!(
+                ctx.io.out,
                 "{}:{}:{}: [{}] {}",
                 path,
-                start.line + 1,
-                start.character + 1,
+                before.split('\n').count(),
+                prefix.len() + 1,
                 discovered_finding.finding.code,
                 title,
-            );
+            )?;
 
             if self.descriptions {
-                println!("\n{}", discovered_finding.finding.description);
+                writeln!(ctx.io.out, "\n{}", discovered_finding.finding.description)?;
             }
 
             if self.show_code {
-                if start.line != end.line {
-                    unimplemented!()
+                let suffix = after.lines().next().unwrap_or_default();
+                writeln!(
+                    ctx.io.out,
+                    "\n\x1b[38;5;248m{prefix}\x1b[38;5;208;1m{highlighted}\x1b[38;5;248m{suffix}\x1b[0m",
+                )?;
+                if !highlighted.contains('\n') {
+                    writeln!(
+                        ctx.io.out,
+                        "{}{} ↖ right here",
+                        " ".repeat(prefix.chars().count()),
+                        "▔".repeat(highlighted.chars().count())
+                    )?;
                 }
-                let printable_line = code.lines().collect::<Vec<&str>>()[start.line as usize];
-                println!(
-                    "\n\x1b[38;5;248m{}\x1b[38;5;208;1m{}\x1b[38;5;248m{}\x1b[0m",
-                    &printable_line[..(start.character as usize)],
-                    &printable_line[(start.character as usize)..(end.character as usize)],
-                    &printable_line[(end.character as usize)..],
-                );
-                println!(
-                    "{}{} ↖ right here",
-                    " ".repeat(start.character as usize),
-                    "▔".repeat((end.character - start.character) as usize)
-                );
-                println!("\n");
+                writeln!(ctx.io.out, "\n")?;
             }
         }
 
@@ -2066,7 +2070,6 @@ fn combine_quadrants(
     // because the `copy_from` only returns an error if the
     // destination image is too small to fit the image being pasted,
     // and we specifically calculated the dimensions to fit all 4 images.
-    use anyhow::Context;
     out.copy_from(top_left, 0, 0)
         .context("not enough room to paste image")?;
     out.copy_from(top_right, w, 0)

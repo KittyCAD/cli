@@ -474,6 +474,22 @@ async fn shell_alias_terminated_by_signal_returns_failure() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+#[serial_test::serial]
+async fn kcl_lint_shows_multiline_finding() -> Result<()> {
+    let mut config = TestConfig::new()?;
+    let plane = "{
+    origin = { x = 0, y = 0, z = 0 },
+    xAxis = { x = 1, y = 0, z = 0 },
+    yAxis = { x = 0, y = 0, z = 1 },
+}";
+    let item = TestItem::new("lint a custom plane", svec!["zoo", "kcl", "lint", "--show-code", "-"])
+        .stdin(format!("startSketchOn({plane})\n"))
+        .stdout_contains(plane);
+    run_test_item_with_config(&mut config, item).await;
+    Ok(())
+}
+
 cli_tests! {
     existing_command(_ctx) => {
         TestItem::new("existing command", svec!["zoo", "completion"])
