@@ -2707,9 +2707,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-api"
-version = "0.2.201"
+version = "0.2.202"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1f034cb8b4a3469e7ba63fb84a1b4e3365b45c63590f5387144a945cd1c0ec7"
+checksum = "5efdd88c51b3fb2be20d7d744a244b495a44fb98e4675761a745c2584b3b6398"
 dependencies = [
  "euler",
  "indexmap 2.14.0",
@@ -2729,9 +2729,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-engine-codec"
-version = "0.2.201"
+version = "0.2.202"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "560dcb95f1869a91e193b90b3c3dec424a102e42e45f84b77354359835f81da1"
+checksum = "4c8b790f4532935dc5f088fb15f8c5399b214b95fc90a3a1e5a2e52b99666a5a"
 dependencies = [
  "kittycad-modeling-cmds",
  "rmp-serde",
@@ -2740,9 +2740,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-error"
-version = "0.2.201"
+version = "0.2.202"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99efd2bc8301f0e7d2deb5e45505b95424077af2d33290fff38aa1648990d0d2"
+checksum = "bf8ba5d925c81ff3cfba8388751f21bf61516a7019fe1868050d84b68a9ff1f7"
 dependencies = [
  "miette",
  "schemars 0.8.22",
@@ -2754,9 +2754,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-lib"
-version = "0.2.201"
+version = "0.2.202"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "586b995ebe58e5c78a6f94193faaf80652c4467cedc14377f22adea9cc13b447"
+checksum = "53adcb1b71ac4a9b8a87c34a075c1ba40203fc659864dd2d16ddf1751f3c086a"
 dependencies = [
  "ahash",
  "anyhow",
@@ -2823,18 +2823,18 @@ dependencies = [
 
 [[package]]
 name = "kcl-syntax"
-version = "0.2.201"
+version = "0.2.202"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b01b656a4a6f568469d685099c64237c3ad8c8dd2bca98f2b59091f8063acbf3"
+checksum = "c1f18c59a4c37fb1bfae9906558c3805f98ac09436a3a5579b9b3a1465e28053"
 dependencies = [
  "logos",
 ]
 
 [[package]]
 name = "kcl-test-server"
-version = "0.2.201"
+version = "0.2.202"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de59ba7b37f16f581195bd117d873459a21dd1a14910be2baacb1fc8f27bd105"
+checksum = "c76a9da437e72f670fc9675072051fd2003d3a5dd89855da288602cc4ac91c19"
 dependencies = [
  "anyhow",
  "http-body-util",
@@ -6955,7 +6955,7 @@ checksum = "94f63c051f4fe3c1509da62131a678643c5b6fbdc9273b2b79d4378ebda003d2"
 
 [[package]]
 name = "zoo"
-version = "0.2.216"
+version = "0.2.217"
 dependencies = [
  "anyhow",
  "async-trait",

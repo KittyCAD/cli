@@ -42,20 +42,22 @@ cargo nextest run --no-fail-fast
 
 ### Releasing a new version
 
-1. Make sure the `Cargo.toml` has the new version you want to release.
-   When changing `Cargo.toml`, make sure to run `cargo check` to update
-   `Cargo.lock`.
-    ```
-    cargo check
-    ```
 1. Make sure you have [toml-cli](https://github.com/gnprice/toml-cli) installed.
    ```
    cargo install toml-cli
    ```
-2. Run `make tag` this is just an easy command for making a tag formatted
+2. Make sure you've fetched, and run the just command.
+    ```
+    git fetch origin
+    just release
+    ```
+3. Publish the branch that's created, and get it merged.
+4. Git fetch and checkout main with the new merged cli version. Make sure the
+   `Cargo.toml` has the new version you want to release.
+5. Run `make tag` this is just an easy command for making a tag formatted
    correctly with the version.
-3. Push the tag (the result of `make tag` gives instructions for this)
-4. Everything else is triggered from the tag push. Just make sure all the tests
+6. Push the tag (the result of `make tag` gives instructions for this)
+7. Everything else is triggered from the tag push. Just make sure all the tests
    and cross compilation pass on the `main` branch before making and pushing
    a new tag.
 

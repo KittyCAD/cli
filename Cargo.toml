@@ -1,6 +1,6 @@
 [package]
 name = "zoo"
-version = "0.2.216"
+version = "0.2.217"
 edition = "2024"
 
 [workspace]
@@ -38,9 +38,9 @@ image = { version = "0.25", default-features = false, features = [
   "jpeg",
 ] }
 itertools = "0.15.0"
-kcl-error = "=0.2.201"
-kcl-lib = { version = "=0.2.201", features = ["disable-println"] }
-kcl-test-server = "=0.2.201"
+kcl-error = "=0.2.202"
+kcl-lib = { version = "=0.2.202", features = ["disable-println"] }
+kcl-test-server = "=0.2.202"
 kittycad = { version = "0.8.0", features = [
   "clap",
   "tabled",
