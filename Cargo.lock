@@ -2900,9 +2900,9 @@ dependencies = [
 
 [[package]]
 name = "kittycad-modeling-cmds"
-version = "0.2.273"
+version = "0.2.274"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0511bb0ec2e925edbfc4c39f0b6de23b0c68fecb54f8b6f154df71b057a9a677"
+checksum = "1cab565b89b0d8080e0a96ac80fc17e751572fc4e827676d66686d0e59a5dc9f"
 dependencies = [
  "bon",
  "chrono",
