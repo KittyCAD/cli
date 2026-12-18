@@ -161,7 +161,10 @@ pub fn parse_default_config() -> Result<impl crate::config::Config> {
     } else {
         // Get the default config from the file.
         let contents = read_config_file(&config_file_path)?;
-        contents.parse::<toml_edit::DocumentMut>()?
+        match contents.parse::<toml_edit::DocumentMut>()? {
+            _ if contents.trim().is_empty() => crate::config::new_blank_root()?,
+            root => root,
+        }
     };
 
     // Parse the hosts file.
