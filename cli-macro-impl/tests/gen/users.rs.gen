@@ -136,8 +136,16 @@ impl crate::cmd::Command for CmdUserDelete {
 
         let client = ctx.api_client("")?;
         if !self.confirm {
+            let prompt = {
+                let user = client.users().get_self().await?;
+                let account = match user.email {
+                    Some(email) if !email.trim().is_empty() => email,
+                    _ => user.id.to_string(),
+                };
+                format!("Type delete to confirm deleting your authenticated account ({account})")
+            };
             if let Err(err) = dialoguer::Input::<String>::new()
-                .with_prompt("Type delete to confirm deletion of your authenticated user account:")
+                .with_prompt(prompt)
                 .validate_with(|input: &String| -> Result<(), &str> {
                     if input.trim() == "delete" {
                         Ok(())

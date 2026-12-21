@@ -1158,7 +1158,14 @@ impl Operation {
         };
         let (confirmation_prompt, confirmation_value) = if tag == "users" {
             (
-                quote!("Type delete to confirm deletion of your authenticated user account:"),
+                quote!({
+                    let user = client.users().get_self().await?;
+                    let account = match user.email {
+                        Some(email) if !email.trim().is_empty() => email,
+                        _ => user.id.to_string(),
+                    };
+                    format!("Type delete to confirm deleting your authenticated account ({account})")
+                }),
                 quote!("delete"),
             )
         } else {
@@ -1247,8 +1254,9 @@ impl Operation {
 
                     // Confirm deletion.
                     if !self.confirm {
+                        let prompt = #confirmation_prompt;
                         if let Err(err) = dialoguer::Input::<String>::new()
-                            .with_prompt(#confirmation_prompt)
+                            .with_prompt(prompt)
                             .validate_with(|input: &String| -> Result<(), &str> {
                                 if input.trim() == #confirmation_value {
                                     Ok(())
