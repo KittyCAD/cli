@@ -82,6 +82,8 @@ If you get an error about md5sum on mac when running `make release`, you probabl
 
 #### Generating
 
+If you change CLI behavior, configuration, or public APIs, update the affected [documentation at its source](https://github.com/KittyCAD/documentation#source-ownership).
+
 We use [clap](https://docs.rs/clap/latest/clap/) crate to rust doc comments and generate the markdown files.
 
 This will generate gitignored markdown files under `generated_docs/`
