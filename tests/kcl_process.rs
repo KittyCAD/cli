@@ -124,6 +124,20 @@ fn analyze_cube(extra_args: &[&str]) -> serde_json::Value {
 }
 
 #[test]
+fn kcl_lint_reports_character_column_after_non_ascii_name() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    let code = "é = sketch(on = XY) { my_point = point(at = [0mm, 0mm]) }";
+    std::fs::write(project_dir.path().join("main.kcl"), code).expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("main.kcl:1:23: [Z0001]"), "{stdout}");
+}
+
+#[test]
 fn kcl_analyze_child_process_returns_expected_default_properties() {
     let json = analyze_cube(&[]);
     assert_quantity(&json["volume"], "volume", 2e-9, "m3");

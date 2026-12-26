@@ -1788,7 +1788,7 @@ impl crate::cmd::Command for CmdKclLint {
                 "{}:{}:{}: [{}] {}",
                 path,
                 before.split('\n').count(),
-                prefix.len() + 1,
+                prefix.chars().count() + 1,
                 discovered_finding.finding.code,
                 title,
             )?;
