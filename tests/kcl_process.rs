@@ -164,6 +164,22 @@ fn kcl_analyze_child_process_preserves_density_and_custom_units() {
     assert_point(&json["bounding_box"]["dimensions"], [1.0, 1.0, 2.0]);
 }
 
+#[test]
+fn kcl_lint_reports_main_file_for_directory_input() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    let file = Path::new("part").join("main.kcl");
+    std::fs::create_dir(project_dir.path().join("part")).expect("create part directory");
+    std::fs::write(project_dir.path().join(&file), "my_variable = 1\n").expect("write main.kcl");
+
+    let args = ["kcl", "lint", "part"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let expected = format!("{}:1:1: [Z0001]", file.display());
+    assert!(stdout.starts_with(&expected), "{stdout}");
+}
+
 fn assert_quantity(value: &serde_json::Value, property: &str, expected: f64, unit: &str) {
     assert_close(&value[property], expected);
     assert_eq!(value["output_unit"], unit);
