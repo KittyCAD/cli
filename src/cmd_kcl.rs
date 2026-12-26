@@ -1807,7 +1807,10 @@ impl crate::cmd::Command for CmdKclLint {
                     writeln!(
                         ctx.io.out,
                         "{}{} ↖ right here",
-                        " ".repeat(prefix.chars().count()),
+                        prefix
+                            .chars()
+                            .map(|c| if c == '\t' { '\t' } else { ' ' })
+                            .collect::<String>(),
                         "▔".repeat(highlighted.chars().count())
                     )?;
                 }

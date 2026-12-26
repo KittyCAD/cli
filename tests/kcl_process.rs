@@ -182,3 +182,16 @@ fn assert_close(value: &serde_json::Value, expected: f64) {
         "expected {expected}, got {actual}"
     );
 }
+
+#[test]
+fn kcl_lint_show_code_preserves_tabs_in_underline() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    std::fs::write(project_dir.path().join("main.kcl"), "\tmy_point = 1\n").expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\n\t▔"), "{stdout:?}");
+}
