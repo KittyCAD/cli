@@ -1757,9 +1757,9 @@ pub struct CmdKclLint {
 #[async_trait::async_trait(?Send)]
 impl crate::cmd::Command for CmdKclLint {
     async fn run(&self, ctx: &mut crate::context::Context) -> Result<()> {
-        let path = self.input.to_str().unwrap_or("");
         // Get the contents of the input file.
-        let (code, _) = ctx.get_code_and_file_path(&self.input).await?;
+        let (code, path) = ctx.get_code_and_file_path(&self.input).await?;
+        let path = path.display();
 
         // Parse the file.
         let program = kcl_lib::Program::parse_no_errs(&code)?;
