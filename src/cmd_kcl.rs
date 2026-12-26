@@ -1808,10 +1808,11 @@ impl crate::cmd::Command for CmdKclLint {
                         ctx.io.out,
                         "{}{} ↖ right here",
                         prefix
-                            .chars()
-                            .map(|c| if c == '\t' { '\t' } else { ' ' })
-                            .collect::<String>(),
-                        "▔".repeat(highlighted.chars().count())
+                            .split('\t')
+                            .map(|part| " ".repeat(ratatui::text::Span::raw(part).width()))
+                            .collect::<Vec<_>>()
+                            .join("\t"),
+                        "▔".repeat(ratatui::text::Span::raw(highlighted).width())
                     )?;
                 }
                 writeln!(ctx.io.out, "\n")?;

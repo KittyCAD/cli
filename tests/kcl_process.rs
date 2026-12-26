@@ -195,3 +195,18 @@ fn kcl_lint_show_code_preserves_tabs_in_underline() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("\n\t▔"), "{stdout:?}");
 }
+
+#[test]
+fn kcl_lint_show_code_aligns_wide_characters_after_a_tab() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    let code = "\t面板 = sketch(on = XY) { 板边_长 = point(at = [0mm, 0mm]) }";
+    std::fs::write(project_dir.path().join("main.kcl"), code).expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let underline = format!("\n\t{}{} ↖", " ".repeat(25), "▔".repeat(7));
+    assert!(stdout.contains(&underline), "{stdout:?}");
+}
