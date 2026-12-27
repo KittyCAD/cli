@@ -76,7 +76,7 @@
         version = cargoToml.package.version;
         src = ./.;
 
-        cargoHash = "sha256-Dd9QsRvSInSJJ7izlaxWK4+HBUJBnkKBtZFAWy/3mfk=";
+        cargoHash = "sha256-36m7l6CNaCInSi9xfPYh4Ko0Jxn9lYlW8zI2IzAlbmc=";
 
         doCheck = false;
         nativeBuildInputs = [pkgs.pkg-config];
