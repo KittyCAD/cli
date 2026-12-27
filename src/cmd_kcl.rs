@@ -1757,9 +1757,9 @@ pub struct CmdKclLint {
 #[async_trait::async_trait(?Send)]
 impl crate::cmd::Command for CmdKclLint {
     async fn run(&self, ctx: &mut crate::context::Context) -> Result<()> {
-        let path = self.input.to_str().unwrap_or("");
         // Get the contents of the input file.
-        let (code, _) = ctx.get_code_and_file_path(&self.input).await?;
+        let (code, path) = ctx.get_code_and_file_path(&self.input).await?;
+        let path = path.display();
 
         // Parse the file.
         let program = kcl_lib::Program::parse_no_errs(&code)?;
@@ -1788,7 +1788,7 @@ impl crate::cmd::Command for CmdKclLint {
                 "{}:{}:{}: [{}] {}",
                 path,
                 before.split('\n').count(),
-                prefix.len() + 1,
+                prefix.chars().count() + 1,
                 discovered_finding.finding.code,
                 title,
             )?;
@@ -1799,10 +1799,14 @@ impl crate::cmd::Command for CmdKclLint {
 
             if self.show_code {
                 let suffix = after.lines().next().unwrap_or_default();
-                writeln!(
-                    ctx.io.out,
-                    "\n\x1b[38;5;248m{prefix}\x1b[38;5;208;1m{highlighted}\x1b[38;5;248m{suffix}\x1b[0m",
-                )?;
+                if ctx.io.color_enabled() {
+                    writeln!(
+                        ctx.io.out,
+                        "\n\x1b[38;5;248m{prefix}\x1b[38;5;208;1m{highlighted}\x1b[38;5;248m{suffix}\x1b[0m",
+                    )?;
+                } else {
+                    writeln!(ctx.io.out, "\n{prefix}{highlighted}{suffix}")?;
+                }
                 if !highlighted.contains('\n') {
                     writeln!(
                         ctx.io.out,
