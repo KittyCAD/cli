@@ -89,6 +89,29 @@ fn assert_success(output: &Output, args: &[&str]) {
     }
 }
 
+#[test]
+fn kcl_lint_show_code_respects_no_color() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    std::fs::write(project_dir.path().join("main.kcl"), "my_variable = 1\n").expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = Command::new(zoo_bin())
+        .args(args)
+        .current_dir(project_dir.path())
+        .env("ZOO_CONFIG_DIR", config_dir.path())
+        .env("ZOO_NO_UPDATE_NOTIFIER", "1")
+        .env("NO_COLOR", "1")
+        .env_remove("CLICOLOR_FORCE")
+        .output()
+        .expect("run zoo kcl lint");
+    assert_success(&output, &args);
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!stdout.contains('\x1b'), "{stdout:?}");
+    assert!(stdout.contains("\nmy_variable = 1\n▔"), "{stdout}");
+}
+
 fn analyze_cube(extra_args: &[&str]) -> serde_json::Value {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     let config_dir = tempfile::tempdir().expect("create config temp dir");
