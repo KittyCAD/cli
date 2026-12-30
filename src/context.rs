@@ -14,7 +14,8 @@ use kittycad_modeling_cmds::ModelingCmd;
 use kittycad_modeling_cmds::ToggleGraphics;
 use kittycad_modeling_cmds::each_cmd as mcmd;
 use kittycad_modeling_cmds::exec_kcl::KclProject;
-use kittycad_modeling_cmds::id::ModelingCmdId;
+use kittycad_modeling_cmds::kcl_api::artifact::Artifact;
+use kittycad_modeling_cmds::kcl_api::artifact::ArtifactGraph;
 use kittycad_modeling_cmds::output::TakeSnapshot;
 use kittycad_modeling_cmds::websocket::FailureWebSocketResponse;
 use kittycad_modeling_cmds::websocket::ModelingCmdReq;
@@ -65,15 +66,27 @@ struct ServerKclProgram<'a> {
     issue_check: kcl_error_fmt::KclIssueCheck,
 }
 
+fn is_analysis(cmds: &[ModelingCmd]) -> bool {
+    matches!(cmds, [ModelingCmd::PhysicalProperties(_)])
+}
+
+// Engine can omit the last GD&T note from scene bounds until graphics are enabled.
+fn has_annotations(graph: &ArtifactGraph) -> bool {
+    graph
+        .values()
+        .any(|artifact| matches!(artifact, Artifact::GdtAnnotation(_)))
+}
+
 impl<'a> Context<'a> {
     /// Runs a KCL program and returns state needed for follow-up commands.
-    async fn run_kcl_program_locally_with_graphics(
+    async fn run_kcl_program_locally(
         &self,
         hostname: &str,
         program: &kcl_lib::Program,
         settings: cmd_kcl::CliExecutorSettings,
         filename: &str,
         code: &str,
+        enable_graphics: bool,
     ) -> Result<KclProgramRun> {
         kcl_lib::set_kcl_runtime_flags(KclRuntimeFlags {
             use_new_parser: RuntimeFlag::Unset,
@@ -82,10 +95,10 @@ impl<'a> Context<'a> {
         let client = self.api_client(hostname)?;
         let exec_ctx = kcl_lib::ExecutorContext::new(&client, settings.inner(), kcl_version).await?;
         let mut exec_state = kcl_lib::ExecState::new(&exec_ctx);
-        // not all KCL commands run successfully without a graphics context (looking at you, PlaneSetColor).
-        // so for an arbitrary KCL file we always have to enable graphics.
-        exec_ctx.enable_engine_graphics_settings(&mut exec_state).await?;
-        exec_ctx.enable_engine_graphics(&mut exec_state).await?;
+        if enable_graphics {
+            exec_ctx.enable_engine_graphics_settings(&mut exec_state).await?;
+            exec_ctx.enable_engine_graphics(&mut exec_state).await?;
+        }
         let (main_ref, session_data) = exec_ctx
             .run(program, &mut exec_state)
             .await
@@ -403,24 +416,11 @@ impl<'a> Context<'a> {
             issue_check,
         }) = program
         {
-            // for arbitrary KCL we must always have graphics enabled because some KCL demands it.
-            let graphics_on_request_id = ModelingCmdId(uuid::Uuid::new_v4());
-            send_ws_request(
-                &mut write,
-                WebSocketRequest::ModelingCmdReq(ModelingCmdReq {
-                    cmd: ModelingCmd::ToggleGraphics(ToggleGraphics::enabled(true)),
-                    cmd_id: graphics_on_request_id,
-                }),
-            )
-            .await?;
-            read_ws_response_with_heartbeat(
-                &mut read,
-                &mut write,
-                &mut heartbeat,
-                graphics_on_request_id.into(),
-                &mut session_data,
-            )
-            .await?;
+            let analysis = is_analysis(&cmds);
+            let graphics = || ModelingCmd::ToggleGraphics(ToggleGraphics::enabled(true));
+            if !analysis {
+                send_ws_modeling_cmd(&mut read, &mut write, &mut heartbeat, &mut session_data, graphics()).await?;
+            }
 
             let exec_request_id = uuid::Uuid::new_v4();
             send_ws_request(
@@ -445,38 +445,31 @@ impl<'a> Context<'a> {
                 anyhow::bail!("Expected ExecKclProject response, but engine returned {resp:?}");
             };
 
-            if let Err(err) = *result {
-                check_server_compilation_issues(
-                    &mut self.io.err_out,
-                    filepath.as_str(),
-                    code,
-                    &err.non_fatal,
-                    issue_check,
-                )
-                .map_err(|e| anyhow!("KCL execution had errors: {e}"))?;
-                if let Some(error) = err.error {
-                    return Err(anyhow!("KCL execution failed: {}", error.get_message()));
+            let graph = match *result {
+                Ok(ok) => ok.artifact_graph,
+                Err(err) => {
+                    check_server_compilation_issues(
+                        &mut self.io.err_out,
+                        filepath.as_str(),
+                        code,
+                        &err.non_fatal,
+                        issue_check,
+                    )
+                    .map_err(|e| anyhow!("KCL execution had errors: {e}"))?;
+                    if let Some(error) = err.error {
+                        return Err(anyhow!("KCL execution failed: {}", error.get_message()));
+                    }
+                    err.artifact_graph
                 }
+            };
+            if analysis && has_annotations(&graph) {
+                send_ws_modeling_cmd(&mut read, &mut write, &mut heartbeat, &mut session_data, graphics()).await?;
             }
         }
 
-        // Send all follow-up commands, looking for each's response.
         let mut responses = Vec::with_capacity(cmds.len());
         for cmd in cmds {
-            let cmd_id = uuid::Uuid::new_v4();
-            send_ws_request(
-                &mut write,
-                WebSocketRequest::ModelingCmdReq(ModelingCmdReq {
-                    cmd,
-                    cmd_id: cmd_id.into(),
-                }),
-            )
-            .await?;
-
-            responses.push(
-                read_ws_response_with_heartbeat(&mut read, &mut write, &mut heartbeat, cmd_id, &mut session_data)
-                    .await?,
-            );
+            responses.push(send_ws_modeling_cmd(&mut read, &mut write, &mut heartbeat, &mut session_data, cmd).await?);
         }
 
         let _ = write.send(WsMsg::Close(None)).await;
@@ -522,7 +515,7 @@ impl<'a> Context<'a> {
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
 
         let run = self
-            .run_kcl_program_locally_with_graphics(hostname, &program, settings, filename, code)
+            .run_kcl_program_locally(hostname, &program, settings, filename, code, true)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -579,27 +572,32 @@ impl<'a> Context<'a> {
         let program = kcl_lib::Program::parse_no_errs(code)
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
 
+        let analysis = is_analysis(&cmds);
         let run = self
-            .run_kcl_program_locally_with_graphics(hostname, &program, settings, filename, code)
+            .run_kcl_program_locally(hostname, &program, settings, filename, code, !analysis)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
 
         let batch_context = kcl_lib::EngineBatchContext::new();
-        let mut responses = Vec::with_capacity(cmds.len());
-        for cmd in cmds {
-            let resp = run
-                .exec_ctx
+        let send = async |cmd: &ModelingCmd| {
+            run.exec_ctx
                 .engine
                 .send_modeling_cmd(
                     &batch_context,
                     uuid::Uuid::new_v4(),
                     kcl_lib::SourceRange::default(),
-                    &cmd,
+                    cmd,
                 )
                 .await
-                .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
-            responses.push(resp);
+                .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))
+        };
+        if analysis && has_annotations(&run.exec_outcome.artifact_graph) {
+            send(&ModelingCmd::ToggleGraphics(ToggleGraphics::enabled(true))).await?;
+        }
+        let mut responses = Vec::with_capacity(cmds.len());
+        for cmd in &cmds {
+            responses.push(send(cmd).await?);
         }
 
         Ok((responses, run.session_data))
@@ -644,7 +642,7 @@ impl<'a> Context<'a> {
             .map_err(|err| kcl_error_fmt::into_miette_for_parse(filename, code, err))?;
 
         let run = self
-            .run_kcl_program_locally_with_graphics(hostname, &program, settings, filename, code)
+            .run_kcl_program_locally(hostname, &program, settings, filename, code, true)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -685,7 +683,7 @@ impl<'a> Context<'a> {
         output_format: kittycad_modeling_cmds::format::OutputFormat3d,
     ) -> Result<(Vec<RawFile>, Option<ModelingSessionData>)> {
         let run = self
-            .run_kcl_program_locally_with_graphics("", program, settings, filename, code)
+            .run_kcl_program_locally("", program, settings, filename, code, true)
             .await?;
 
         kcl_error_fmt::check_exec_outcome_issues(&mut self.io.err_out, filename, code, &run.exec_outcome, issue_check)?;
@@ -923,6 +921,25 @@ fn check_server_compilation_issues(
     }
 
     Ok(())
+}
+
+async fn send_ws_modeling_cmd(
+    read: &mut DirectWsRead,
+    write: &mut DirectWsWrite,
+    heartbeat: &mut tokio::time::Interval,
+    session_data: &mut Option<ModelingSessionData>,
+    cmd: ModelingCmd,
+) -> Result<OkWebSocketResponseData> {
+    let cmd_id = uuid::Uuid::new_v4();
+    send_ws_request(
+        write,
+        WebSocketRequest::ModelingCmdReq(ModelingCmdReq {
+            cmd,
+            cmd_id: cmd_id.into(),
+        }),
+    )
+    .await?;
+    read_ws_response_with_heartbeat(read, write, heartbeat, cmd_id, session_data).await
 }
 
 async fn send_ws_request(write: &mut DirectWsWrite, request: WebSocketRequest) -> Result<()> {
@@ -1321,12 +1338,13 @@ mod test {
         let settings = cmd_kcl::get_modeling_settings_from_project_toml(Path::new("-")).unwrap();
         let result = tokio::time::timeout(
             Duration::from_secs(5),
-            ctx.run_kcl_program_locally_with_graphics(
+            ctx.run_kcl_program_locally(
                 if host_source == "explicit" { &host } else { "" },
                 &program,
                 settings,
                 "test.kcl",
                 &code,
+                true,
             ),
         )
         .await
