@@ -89,6 +89,29 @@ fn assert_success(output: &Output, args: &[&str]) {
     }
 }
 
+#[test]
+fn kcl_lint_show_code_respects_no_color() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    std::fs::write(project_dir.path().join("main.kcl"), "my_variable = 1\n").expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = Command::new(zoo_bin())
+        .args(args)
+        .current_dir(project_dir.path())
+        .env("ZOO_CONFIG_DIR", config_dir.path())
+        .env("ZOO_NO_UPDATE_NOTIFIER", "1")
+        .env("NO_COLOR", "1")
+        .env_remove("CLICOLOR_FORCE")
+        .output()
+        .expect("run zoo kcl lint");
+    assert_success(&output, &args);
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!stdout.contains('\x1b'), "{stdout:?}");
+    assert!(stdout.contains("\nmy_variable = 1\n▔"), "{stdout}");
+}
+
 fn analyze_cube(extra_args: &[&str]) -> serde_json::Value {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     let config_dir = tempfile::tempdir().expect("create config temp dir");
@@ -121,6 +144,20 @@ fn analyze_cube(extra_args: &[&str]) -> serde_json::Value {
         );
     }
     json
+}
+
+#[test]
+fn kcl_lint_reports_character_column_after_non_ascii_name() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    let code = "é = sketch(on = XY) { my_point = point(at = [0mm, 0mm]) }";
+    std::fs::write(project_dir.path().join("main.kcl"), code).expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("main.kcl:1:23: [Z0001]"), "{stdout}");
 }
 
 #[test]
@@ -164,6 +201,22 @@ fn kcl_analyze_child_process_preserves_density_and_custom_units() {
     assert_point(&json["bounding_box"]["dimensions"], [1.0, 1.0, 2.0]);
 }
 
+#[test]
+fn kcl_lint_reports_main_file_for_directory_input() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    let file = Path::new("part").join("main.kcl");
+    std::fs::create_dir(project_dir.path().join("part")).expect("create part directory");
+    std::fs::write(project_dir.path().join(&file), "my_variable = 1\n").expect("write main.kcl");
+
+    let args = ["kcl", "lint", "part"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let expected = format!("{}:1:1: [Z0001]", file.display());
+    assert!(stdout.starts_with(&expected), "{stdout}");
+}
+
 fn assert_quantity(value: &serde_json::Value, property: &str, expected: f64, unit: &str) {
     assert_close(&value[property], expected);
     assert_eq!(value["output_unit"], unit);
@@ -181,4 +234,17 @@ fn assert_close(value: &serde_json::Value, expected: f64) {
         (actual - expected).abs() <= expected.abs() * 1e-5,
         "expected {expected}, got {actual}"
     );
+}
+
+#[test]
+fn kcl_lint_show_code_preserves_tabs_in_underline() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    let config_dir = tempfile::tempdir().expect("create config temp dir");
+    std::fs::write(project_dir.path().join("main.kcl"), "\tmy_point = 1\n").expect("write main.kcl");
+
+    let args = ["kcl", "lint", "--show-code", "main.kcl"];
+    let output = run_zoo(&args, project_dir.path(), config_dir.path());
+    assert_success(&output, &args);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\n\t▔"), "{stdout:?}");
 }

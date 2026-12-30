@@ -97,8 +97,9 @@ impl crate::cmd::Command for CmdApi {
         let params = self.parse_fields(ctx)?;
 
         // Set them as our body if they exist.
+        let query_fields = self.method == Some(http::Method::GET) && self.input.is_empty();
         let mut b = String::new();
-        if !params.is_empty() {
+        if !params.is_empty() && !query_fields {
             b = serde_json::to_string(&params)?;
         }
 
@@ -137,7 +138,7 @@ impl crate::cmd::Command for CmdApi {
             // Set our params to the query string.
             if !params.is_empty() {
                 let mut query_string = String::new();
-                for (key, value) in params {
+                for (key, value) in &params {
                     if !query_string.is_empty() {
                         query_string.push('&');
                     }
@@ -162,6 +163,12 @@ impl crate::cmd::Command for CmdApi {
 
             let mut req = client.request_raw(method.clone(), &endpoint, body).await?;
 
+            if query_fields {
+                for (key, value) in &params {
+                    let text = value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string());
+                    req = kittycad::RequestBuilder(req.0.query(&[(key, text)]));
+                }
+            }
             // Let's add our headers.
             let headers = self.parse_headers()?;
             if !headers.is_empty() {

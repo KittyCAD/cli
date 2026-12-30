@@ -75,7 +75,7 @@ async fn win_ca_cli_smoke() -> Result<()> {
                         break;
                     }
                 };
-                println!("win-ca smoke response: {json}");
+                eprintln!("win-ca smoke response: {json}");
                 let actual = json.get(&expected_key).and_then(|val| val.as_str()).unwrap_or_default();
                 if actual == expected_value {
                     return Ok(());

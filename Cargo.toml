@@ -1,6 +1,6 @@
 [package]
 name = "zoo"
-version = "0.2.216"
+version = "0.2.217"
 edition = "2024"
 
 [workspace]
@@ -37,17 +37,17 @@ image = { version = "0.25", default-features = false, features = [
   "png",
   "jpeg",
 ] }
-itertools = "0.15.0"
-kcl-error = "=0.2.201"
-kcl-lib = { version = "=0.2.201", features = ["disable-println"] }
-kcl-test-server = "=0.2.201"
+itertools = "0.16.0"
+kcl-error = "=0.2.202"
+kcl-lib = { version = "=0.2.202", features = ["disable-println"] }
+kcl-test-server = "=0.2.202"
 kittycad = { version = "0.8.0", features = [
   "clap",
   "tabled",
   "requests",
   "retry",
 ] }
-kittycad-modeling-cmds = { version = "0.2.272", features = [
+kittycad-modeling-cmds = { version = "0.2.274", features = [
   "exec-kcl",
   "websocket",
   "tabled",
@@ -99,7 +99,7 @@ unicode-segmentation = "1.13.2"
 url = "2.5.4"
 uuid = { version = "1.23.2", features = ["serde", "v4"] }
 version-compare = "0.2.1"
-viuer = { version = "0.11.0", features = ["print-file", "icy_sixel"] }
+viuer = { version = "0.14.0", features = ["print-file", "icy_sixel"] }
 yaml_serde = "0.10"
 
 [dev-dependencies]
@@ -116,7 +116,10 @@ test-context = "0.5.8"
 image = "ghcr.io/cross-rs/x86_64-pc-windows-gnu@sha256:faf3c23e786ee681c32737331d76ef1a29d4c1d26f5c219ebd335a3f60d22629"
 
 [workspace.lints.clippy]
+print_stdout = "warn"
 redundant_clone = "warn"
+unimplemented = "warn"
+unreachable = "warn"
 
 [lints]
 workspace = true
