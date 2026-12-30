@@ -2591,9 +2591,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-api"
-version = "0.2.202"
+version = "0.2.203"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5efdd88c51b3fb2be20d7d744a244b495a44fb98e4675761a745c2584b3b6398"
+checksum = "4231b124fe9bd675961c355a918e6d0e1683f05c9a2db8bf77f55cbbcd712c80"
 dependencies = [
  "euler",
  "indexmap 2.14.0",
@@ -2613,9 +2613,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-engine-codec"
-version = "0.2.202"
+version = "0.2.203"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c8b790f4532935dc5f088fb15f8c5399b214b95fc90a3a1e5a2e52b99666a5a"
+checksum = "c6696eb3c772377a3fd7f0c547b19e56a4bd3e6de82a3ade373f599f4d458b83"
 dependencies = [
  "kittycad-modeling-cmds",
  "rmp-serde",
@@ -2624,9 +2624,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-error"
-version = "0.2.202"
+version = "0.2.203"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf8ba5d925c81ff3cfba8388751f21bf61516a7019fe1868050d84b68a9ff1f7"
+checksum = "abcc20fb351c0c5888815a79ed25eb07677a9db66ec283117cc2af4d07c74091"
 dependencies = [
  "miette",
  "schemars 0.8.22",
@@ -2638,9 +2638,9 @@ dependencies = [
 
 [[package]]
 name = "kcl-lib"
-version = "0.2.202"
+version = "0.2.203"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53adcb1b71ac4a9b8a87c34a075c1ba40203fc659864dd2d16ddf1751f3c086a"
+checksum = "88efabc6db347f9b9beec1be66d27ef9f5d4e4fab7416b89c34b4c54631fe11c"
 dependencies = [
  "ahash",
  "anyhow",
@@ -2707,18 +2707,18 @@ dependencies = [
 
 [[package]]
 name = "kcl-syntax"
-version = "0.2.202"
+version = "0.2.203"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1f18c59a4c37fb1bfae9906558c3805f98ac09436a3a5579b9b3a1465e28053"
+checksum = "b2b117d6c84f5612d34483b0a362db34896485746ec1919533928d1202430d43"
 dependencies = [
  "logos",
 ]
 
 [[package]]
 name = "kcl-test-server"
-version = "0.2.202"
+version = "0.2.203"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c76a9da437e72f670fc9675072051fd2003d3a5dd89855da288602cc4ac91c19"
+checksum = "f5b1f61e6b768141fbb7d9347b9aecfd260d9dd16e31960bcfcb1a3f306a49d6"
 dependencies = [
  "anyhow",
  "http-body-util",
