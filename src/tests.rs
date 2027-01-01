@@ -490,6 +490,13 @@ async fn kcl_lint_shows_multiline_finding() -> Result<()> {
     Ok(())
 }
 
+fn check_gear_mass(stdout: &str) {
+    let mass: kittycad_modeling_cmds::output::Mass = serde_json::from_str(stdout).expect("mass output must be JSON");
+    assert_eq!(mass.output_unit, kittycad_modeling_cmds::units::UnitMass::Grams);
+    // The body and 21 teeth total 282.09166 in³ before tessellation, or 74.04781 g at 1 lb/ft³.
+    assert!((74.047..74.048).contains(&mass.mass), "unexpected gear mass: {mass:?}");
+}
+
 cli_tests! {
     existing_command(_ctx) => {
         TestItem::new("existing command", svec!["zoo", "completion"])
@@ -902,7 +909,7 @@ cli_tests! {
             ],
         )
         .setup(setup_authenticated)
-        .stdout_contains("74.023")
+        .check_stdout(check_gear_mass)
     }
 
     get_the_mass_of_a_kcl_file_with_nested_dirs_and_a_project_toml(_ctx) => {
@@ -923,7 +930,7 @@ cli_tests! {
             ],
         )
         .setup(setup_authenticated)
-        .stdout_contains("74.023")
+        .check_stdout(check_gear_mass)
     }
 
     analyze_a_kcl_file_as_table(_ctx) => {
