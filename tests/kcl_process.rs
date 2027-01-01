@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::process::Output;
 
-const ANALYZE_CUBE_KCL: &str = r#"@settings(kclVersion = 2.0)
+const ANALYZE_CUBE_KCL: &str = r#"@settings(kclVersion = 3.0)
 
 rectangleSketch = sketch(on = XY) {
   line1 = line(start = [var 2.47mm, var 2.96mm], end = [var 3.47mm, var 2.96mm])
