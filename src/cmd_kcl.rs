@@ -7,6 +7,7 @@ use anyhow::Result;
 use clap::Parser;
 use image::DynamicImage;
 use image::ImageReader;
+use itertools::Itertools;
 use kcl_lib::TypedPath;
 use kcl_lib::unit_conversion::ToKcmc;
 use kcmc::format::Export3dFormat;
@@ -1809,17 +1810,13 @@ impl crate::cmd::Command for CmdKclLint {
                 }
                 if !highlighted.contains('\n') {
                     // Leave tab stops to the terminal, even inside the highlighted expression.
-                    let fill_cells = |text: &str, fill: &str| {
-                        text.split('\t')
-                            .map(|part| fill.repeat(ratatui::text::Span::raw(part).width()))
-                            .collect::<Vec<_>>()
-                            .join("\t")
-                    };
+                    let fill_cells =
+                        |part: &str, cell| std::iter::repeat_n(cell, ratatui::text::Span::raw(part).width()).format("");
                     writeln!(
                         ctx.io.out,
                         "{}{} ↖ right here",
-                        fill_cells(prefix, " "),
-                        fill_cells(highlighted, "▔")
+                        prefix.split('\t').map(|part| fill_cells(part, ' ')).format("\t"),
+                        highlighted.split('\t').map(|part| fill_cells(part, '▔')).format("\t")
                     )?;
                 }
                 writeln!(ctx.io.out, "\n")?;
