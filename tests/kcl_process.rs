@@ -253,7 +253,10 @@ fn kcl_lint_show_code_preserves_tabs_in_underline() {
 fn kcl_lint_show_code_aligns_wide_characters_after_a_tab() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     let config_dir = tempfile::tempdir().expect("create config temp dir");
-    let code = "\t面板 = sketch(on = XY) { 板边_长 = point(at = [0mm, 0mm]) }";
+    let code = concat!(
+        "\t面板 = sketch(on = XY) { 板边_长 = point(at = [0mm, 0mm]) }\n",
+        "sketch(on = XY) { angle([leftGuide, /* cafe\u{301} */\tline2]) == 60deg }",
+    );
     std::fs::write(project_dir.path().join("main.kcl"), code).expect("write main.kcl");
 
     let args = ["kcl", "lint", "--show-code", "main.kcl"];
@@ -262,4 +265,6 @@ fn kcl_lint_show_code_aligns_wide_characters_after_a_tab() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let underline = format!("\n\t{}{} ↖", " ".repeat(25), "▔".repeat(7));
     assert!(stdout.contains(&underline), "{stdout:?}");
+    let angle = format!("\n{}{}\t{} ↖", " ".repeat(18), "▔".repeat(28), "▔".repeat(7));
+    assert!(stdout.contains(&angle), "{stdout:?}");
 }

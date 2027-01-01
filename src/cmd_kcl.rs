@@ -1808,15 +1808,18 @@ impl crate::cmd::Command for CmdKclLint {
                     writeln!(ctx.io.out, "\n{prefix}{highlighted}{suffix}")?;
                 }
                 if !highlighted.contains('\n') {
+                    // Leave tab stops to the terminal, even inside the highlighted expression.
+                    let fill_cells = |text: &str, fill: &str| {
+                        text.split('\t')
+                            .map(|part| fill.repeat(ratatui::text::Span::raw(part).width()))
+                            .collect::<Vec<_>>()
+                            .join("\t")
+                    };
                     writeln!(
                         ctx.io.out,
                         "{}{} ↖ right here",
-                        prefix
-                            .split('\t')
-                            .map(|part| " ".repeat(ratatui::text::Span::raw(part).width()))
-                            .collect::<Vec<_>>()
-                            .join("\t"),
-                        "▔".repeat(ratatui::text::Span::raw(highlighted).width())
+                        fill_cells(prefix, " "),
+                        fill_cells(highlighted, "▔")
                     )?;
                 }
                 writeln!(ctx.io.out, "\n")?;
